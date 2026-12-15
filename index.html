@@ -247,21 +247,25 @@ a{color:var(--accent)}
 
   <div class="grid2">
     <div>
-      <div class="panel" id="activeSeriesPanel">
+      <div class="panel">
         <div class="panel-head">
-          <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v15.5H6.5A2.5 2.5 0 004 21z"/><path d="M4 18.5A2.5 2.5 0 016.5 16H20"/></svg></div>
-          <div><h2>Aktif hikâye</h2><p>Seri ilerlemesi ve sıradaki bölüm.</p></div>
+          <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="M3 9l16.6-4.6.9 4.6"/><path d="M7.5 5l3 4.2M12.7 3.6l3 4.2"/></svg></div>
+          <div><h2>Tekli video üretimi</h2><p id="singleSummary">—</p></div>
         </div>
-        <div id="activeSeriesBody"><p class="sub">Henüz aktif hikâye yok — İçerik ve ses sayfasından bölümlü hikâye oluştur.</p></div>
+        <div class="actions" style="margin-top:4px">
+          <button class="btn-primary" id="singleStudioBtn">Tekli video üret</button>
+          <button class="btn-secondary" onclick="showPage('contentPage')">Kategoriyi değiştir</button>
+        </div>
       </div>
       <div class="panel">
         <div class="panel-head">
-          <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l1.7 4.9 4.9 1.7-4.9 1.7L12 16.7l-1.7-4.9-4.9-1.7 4.9-1.7z"/><path d="M18.6 14.6l.8 2.3 2.3.8-2.3.8-.8 2.3-.8-2.3-2.3-.8 2.3-.8z"/></svg></div>
-          <div><h2>Hızlı üretim</h2><p>Tek tıkla üretim başlat.</p></div>
+          <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v15.5H6.5A2.5 2.5 0 004 21z"/><path d="M4 18.5A2.5 2.5 0 016.5 16H20"/></svg></div>
+          <div><h2>Hikâye üretimi</h2><p>Bir hikâye seç — sıradaki bölümü onunla üretirsin.</p></div>
         </div>
-        <div class="actions" style="margin-top:4px">
-          <button class="btn-primary" id="produceBtn">Sıradaki bölümü üret</button>
-          <button class="btn-secondary" onclick="showPage('contentPage')">Tekli video oluştur</button>
+        <div id="studioSeriesList"><p class="sub">Henüz hikâye yok.</p></div>
+        <div class="actions" style="margin-top:14px">
+          <button class="btn-primary" id="produceBtn">Seçili hikâyenin sıradaki bölümünü üret</button>
+          <button class="btn-secondary" onclick="showPage('contentPage');document.querySelector('[data-mode=series]').click()">Yeni hikâye</button>
         </div>
         <p class="sub" id="produceHint" style="margin-top:12px;font-size:12px">—</p>
       </div>

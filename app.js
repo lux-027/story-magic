@@ -341,6 +341,7 @@ $("backToSeries")?.addEventListener("click", () => {
 async function refreshSeries() {
   try { allSeries = await api("/api/series/list"); } catch { allSeries = []; }
   renderSeriesGrid();
+  renderStudioSeries();
 }
 
 // ---------- Stüdyo: hızlı üretim ----------
@@ -589,40 +590,86 @@ function renderLastVideo(history) {
     </div>`;
 }
 
-// ---------- Stüdyo: aktif seri kartı ----------
-function renderActiveSeries(s) {
-  const body = $("activeSeriesBody");
-  if (!body) return;
-  if (!s) {
-    body.innerHTML = `<p class="sub">Henüz aktif hikâye yok.</p>
-      <div class="actions"><button class="btn-secondary" onclick="showPage('contentPage')">Hikâye oluştur</button></div>`;
+// ---------- Stüdyo: hikâye seçim kartları ----------
+const GENRE_COVERS = { "Korku ve Gerilim": "mystery", "Gizem": "curious", "Bilim Kurgu": "space", "Karanlık Fantastik": "fairy" };
+
+window.activateSeries = async id => {
+  await api("/api/series/activate", "POST", { id });
+  await refreshSeries();
+  renderStudioSeries();
+  const st = await api("/api/state");
+  updateProduceHint(st.series);
+};
+
+function renderStudioSeries() {
+  const box = $("studioSeriesList");
+  if (!box) return;
+  if (!allSeries.length) {
+    box.innerHTML = '<p class="sub">Henüz hikâye yok — "Yeni hikâye" ile başla.</p>';
     return;
   }
-  const done = s.episodes.filter(e => e.file).length;
-  const pct = Math.round(done / s.episodes.length * 100);
-  const nextEp = s.episodes.find(e => !e.file);
-  body.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-      <div>
-        <b style="font-size:15px">${s.name}</b>
-        <p class="sub" style="margin-top:3px;font-size:12px">${s.genre} · ${done}/${s.episodes.length} bölüm tamamlandı</p>
+  box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px">` + allSeries.map(s => {
+    const done = s.episodes.filter(e => e.file).length;
+    const pct = Math.round(done / s.episodes.length * 100);
+    const cover = GENRE_COVERS[s.genre] || "mystery";
+    return `<div class="vcard${s.active ? " sel" : ""}" style="flex:none" onclick="activateSeries('${s.id}')">
+      <img src="assets/${cover}.jpg" alt="" onerror="this.style.display='none'">
+      <div class="cap">
+        <b style="font-size:12px">${s.name}</b>
+        <span>${done}/${s.episodes.length} bölüm · %${pct}</span>
+        <div style="margin-top:7px;height:4px;border-radius:2px;background:#26282e"><div style="height:100%;width:${pct}%;border-radius:2px;background:var(--accent)"></div></div>
       </div>
-      <div style="font-size:22px;font-weight:750;color:var(--accent)">%${pct}</div>
-    </div>
-    <div style="margin-top:12px;height:6px;border-radius:3px;background:#26282e"><div style="height:100%;width:${pct}%;border-radius:3px;background:linear-gradient(90deg,var(--accent-dark),var(--accent))"></div></div>
-    ${nextEp ? `
-    <div style="margin-top:14px;background:#17181c;border:1px solid var(--line);border-radius:11px;padding:13px 15px">
-      <div style="display:flex;align-items:center;gap:8px">
-        <span class="status">SIRADAKİ — BÖLÜM ${nextEp.number}</span>
-      </div>
-      <b style="font-size:13.5px;display:block;margin-top:8px">${nextEp.title || "Bölüm " + nextEp.number}</b>
-      <p style="font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.55">${nextEp.summary || nextEp.synopsis || ""}</p>
-    </div>` : `
-    <div style="margin-top:14px;background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.25);border-radius:11px;padding:13px 15px">
-      <b style="font-size:13px;color:#6fd98a">Tüm bölümler üretildi — seri tamamlandı.</b>
-    </div>`}
-    <div class="actions"><button class="btn-secondary" onclick="showPage('contentPage');document.querySelector('[data-mode=series]').click()">Seriyi yönet</button></div>`;
+    </div>`;
+  }).join("") + `</div>`;
 }
+
+function updateProduceHint(series) {
+  const hint = $("produceHint");
+  if (!hint) return;
+  if (!series) {
+    hint.textContent = "Önce yukarıdan bir hikâye seç veya yeni hikâye oluştur.";
+    return;
+  }
+  const nextEp = series.episodes.find(e => !e.file);
+  hint.textContent = nextEp
+    ? `Seçili: "${series.name}" — Bölüm ${nextEp.number}: ${nextEp.title || ""} üretilecek (4-10 dk).`
+    : `"${series.name}" serisi tamamlandı — yeni hikâye oluşturabilirsin.`;
+}
+
+function renderActiveSeries() { renderStudioSeries(); }
+
+function updateSingleSummary(settings) {
+  const el = $("singleSummary");
+  if (!el) return;
+  const cat = settings?.category || "İlginç Bilgiler";
+  const tone = settings?.tone || "Otomatik";
+  const dur = $("singleDurSel")?.selectedOptions?.[0]?.textContent || "45 saniye";
+  el.textContent = `${cat} · ${tone} · ~${dur} — seçimler İçerik ve ses sayfasındaki ayarlardan alınır.`;
+}
+
+$("singleStudioBtn")?.addEventListener("click", async () => {
+  const btn = $("singleStudioBtn");
+  btn.disabled = true;
+  await saveSettingsNow();
+  prodShow("Tekli video üretiliyor");
+  try {
+    const st = await api("/api/state");
+    const { jobId } = await api("/api/single/produce", "POST", {
+      category: st.settings?.category || "İlginç Bilgiler",
+      tone: st.settings?.tone || "Otomatik",
+      seconds: selVal($("singleDurSel")) || 45,
+      idea: "",
+    });
+    const result = await pollJob(jobId);
+    topProgress(100);
+    toast(`"${result.title}" hazır — Geçmiş sayfasında izleyebilirsin.`);
+    loadState();
+  } catch (e) {
+    toast("Üretim hatası: " + e.message, "err");
+  }
+  prodHide();
+  btn.disabled = false;
+});
 
 // ---------- Genel durum ----------
 async function loadState() {
@@ -638,10 +685,9 @@ async function loadState() {
     $("kpiToday").textContent = today;
     $("kpiTotal").textContent = historyData.length;
     $("todayCount").textContent = today;
-    renderActiveSeries(st.series);
-    $("produceHint").textContent = st.series
-      ? `"${st.series.name}" serisinin sıradaki bölümü üretilir — süresine göre 4-10 dakika sürer.`
-      : "Hikâye yoksa tekli video üretebilir veya yeni seri oluşturabilirsin.";
+    renderStudioSeries();
+    updateProduceHint(st.series);
+    updateSingleSummary(st.settings);
   } catch {}
 }
 

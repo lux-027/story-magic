@@ -171,6 +171,16 @@ async function api(req, res, url) {
     return send(res, 200, readJson(SERIES_FILE, []));
   }
 
+  if (p === "/api/series/activate" && req.method === "POST") {
+    const b = await body(req);
+    const list = readJson(SERIES_FILE, []);
+    const target = list.find(s => s.id === b.id);
+    if (!target) return send(res, 404, { error: "Seri bulunamadı" });
+    list.forEach(s => s.active = s.id === b.id);
+    writeJson(SERIES_FILE, list);
+    return send(res, 200, { ok: true });
+  }
+
   if (p === "/api/series/plan" && req.method === "POST") {
     const b = await body(req);
     const k = keys();
