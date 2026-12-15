@@ -214,8 +214,7 @@ async function saveSettings() {
 async function loadState() {
   try {
     const st = await api("/api/state");
-    if (st.keys.gemini) $("geminiKeyInput").placeholder = "Kayıtlı — değiştirmek için yenisini gir";
-    if (st.keys.pixabay) $("pixabayKeyInput").placeholder = "Kayıtlı — değiştirmek için yenisini gir";
+    
     renderHistory(st.history);
     if (st.series) renderSeries(st.series);
     refreshYoutube();

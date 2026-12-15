@@ -253,14 +253,7 @@ input[type=text]:focus{outline:none;border-color:var(--accent)}
  <h1>YouTube</h1><p class="sub">Kanal bağlantısını ve yükleme varsayılanlarını yönet.</p>
  <div class="hero" style="margin-top:18px"><div><span class="status off" id="ytStatus">BAĞLI DEĞİL</span><h2 style="margin-top:10px" id="ytTitle">YouTube kanalını bağla</h2><p id="ytText">Otomatik yükleme ve kanal istatistikleri için Google hesabınla bağlan.</p></div><button class="btn-primary" id="ytBtn" onclick="toggleYoutube()">YouTube'a bağlan</button></div>
  <div class="kpi-grid"><div class="kpi"><span>Aboneler</span><b id="subs">—</b></div><div class="kpi"><span>Toplam izlenme</span><b id="views">—</b></div><div class="kpi"><span>Video sayısı</span><b id="vids">—</b></div></div>
- <div class="panel"><div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="14" r="4"/><path d="M11 11l8-8M15 5l3 3M17 3l2 2"/></svg></div><div><h2>API anahtarları</h2><p>Üretim için gereken ücretsiz servis anahtarları. Bir kez kaydedilir.</p></div></div>
-<div class="cardlabel">Gemini API anahtarı <span class="help" title="aistudio.google.com → Get API key (ücretsiz)">?</span></div>
-<input type="text" id="geminiKeyInput" placeholder="AIza...">
-<div class="cardlabel">Pixabay API anahtarı <span class="help" title="pixabay.com/api/docs (ücretsiz)">?</span></div>
-<input type="text" id="pixabayKeyInput" placeholder="12345-abc...">
-<div style="margin-top:12px"><button class="btn-primary" id="saveKeysBtn">Anahtarları kaydet</button> <span id="keysStatus" style="font-size:12.5px;color:var(--muted)"></span></div>
-</div>
-<div class="panel"><div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg></div><div><h2>Google OAuth istemcisi</h2><p>console.cloud.google.com → APIs &amp; Services → Credentials → OAuth client ID (Web). Yönlendirme adresi: <b>http://localhost:5173/api/youtube/callback</b></p></div></div>
+ <div class="panel"><div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg></div><div><h2>Google OAuth istemcisi</h2><p>console.cloud.google.com → APIs &amp; Services → Credentials → OAuth client ID (Web). Yönlendirme adresi: <b>http://localhost:5173/api/youtube/callback</b></p></div></div>
 <div class="cardlabel">Client ID</div>
 <input type="text" id="ytClientId" placeholder="xxx.apps.googleusercontent.com">
 <div class="cardlabel">Client Secret</div>
