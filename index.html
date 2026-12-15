@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LuxReel — Web Stüdyosu</title>
+<title>MagicStory — Web Stüdyosu</title>
 <style>
 :root{
   --bg:#101010; --layer:#1a1a1a; --card:#202020; --card-hover:#2a2a2a;
@@ -138,7 +138,7 @@ input[type=text]:focus{outline:none;border-color:var(--accent)}
 <div id="topbar"><div class="fill"></div></div>
 <header>
   <img src="assets/logo.png" onerror="this.style.display='none'" alt="">
-  <span class="brand">LuxReel</span>
+  <span class="brand">MagicStory</span>
   <span class="tagline">Otomatik Shorts stüdyosu</span>
   <div class="spacer"></div>
   <div class="channel-pill"><span class="dot"></span> YouTube bağlı değil</div>
@@ -194,7 +194,7 @@ input[type=text]:focus{outline:none;border-color:var(--accent)}
         <select class="fselect"><option selected>Sarı</option><option>Beyaz</option><option>Yeşil</option><option>Turuncu</option></select>
         <div class="cardlabel">Altyazı tipi</div>
         <select class="fselect"><option selected>Modern</option><option>Güçlü</option><option>Sinematik</option><option>Temiz</option></select>
-        <div class="capprev" id="capPrev"><span class="sun"></span><span class="mnt"></span><span class="tag">ÖNİZLEME</span><b id="capPrevText">StoryMagic</b></div>
+        <div class="capprev" id="capPrev"><span class="sun"></span><span class="mnt"></span><span class="tag">ÖNİZLEME</span><b id="capPrevText">MagicStory</b></div>
       </div>
     </div>
   </div>
@@ -322,7 +322,7 @@ function showPage(id,btn){document.querySelectorAll('.app-page').forEach(x=>x.cl
 function saved(b){let t=b.textContent;b.textContent='✓ Kaydedildi';setTimeout(()=>b.textContent=t,1300)}
 function fakeProgress(b){b.disabled=true;b.textContent='Hazırlanıyor… %35';setTimeout(()=>{b.disabled=false;b.textContent='Önizleme üret'},1800)}
 function startAuto(b){b.textContent=b.textContent.includes('Durdur')?'▶ Otomatiği başlat':'■ Otomatiği durdur'}
-function toggleYoutube(){let b=document.getElementById('ytBtn'),on=b.textContent.includes('bağlan');document.getElementById('ytStatus').textContent=on?'BAĞLI':'BAĞLI DEĞİL';document.getElementById('ytStatus').classList.toggle('off',!on);document.getElementById('ytTitle').textContent=on?'LuxReel Kanalı':'YouTube kanalını bağla';document.getElementById('ytText').textContent=on?'Kanal hazır, otomatik yükleme kullanılabilir.':'Otomatik yükleme ve kanal istatistikleri için Google hesabınla bağlan.';b.textContent=on?'Bağlantıyı kes':'YouTube’a bağlan';document.getElementById('subs').textContent=on?'1,24 B':'—';document.getElementById('views').textContent=on?'86,4 B':'—';document.getElementById('vids').textContent=on?'42':'—'}
+function toggleYoutube(){let b=document.getElementById('ytBtn'),on=b.textContent.includes('bağlan');document.getElementById('ytStatus').textContent=on?'BAĞLI':'BAĞLI DEĞİL';document.getElementById('ytStatus').classList.toggle('off',!on);document.getElementById('ytTitle').textContent=on?'MagicStory Kanalı':'YouTube kanalını bağla';document.getElementById('ytText').textContent=on?'Kanal hazır, otomatik yükleme kullanılabilir.':'Otomatik yükleme ve kanal istatistikleri için Google hesabınla bağlan.';b.textContent=on?'Bağlantıyı kes':'YouTube’a bağlan';document.getElementById('subs').textContent=on?'1,24 B':'—';document.getElementById('views').textContent=on?'86,4 B':'—';document.getElementById('vids').textContent=on?'42':'—'}
 function deleteCard(b){if(confirm('Yerel video dosyaları silinsin mi?'))b.closest('.history-card').remove()}
 </script>
 <script>

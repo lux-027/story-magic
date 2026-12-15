@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: storymagic
+    name: magicstory
     runtime: node
     plan: free
     buildCommand: npm install

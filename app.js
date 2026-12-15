@@ -1,4 +1,4 @@
-// LuxReel web istemcisi — backend API bağlantısı
+// MagicStory web istemcisi — backend API bağlantısı
 const $ = id => document.getElementById(id);
 async function api(path, method = "GET", body) {
   const res = await fetch(path, {

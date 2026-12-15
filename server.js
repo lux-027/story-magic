@@ -1,4 +1,4 @@
-// LuxReel web sunucusu: statik dosyalar + üretim API'si
+// MagicStory web sunucusu: statik dosyalar + üretim API'si
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -10,7 +10,7 @@ const { produceEpisode, OUT_ROOT } = require("./src/pipeline");
 const PORT = process.env.PORT || 5173;
 const ROOT = __dirname;
 const ON_VERCEL = !!process.env.VERCEL;
-const DATA = ON_VERCEL ? "/tmp/storymagic-data" : path.join(ROOT, "data");
+const DATA = ON_VERCEL ? "/tmp/magicstory-data" : path.join(ROOT, "data");
 const KEYS_FILE = path.join(DATA, "keys.json");
 const SERIES_FILE = path.join(DATA, "series.json");
 const SETTINGS_FILE = path.join(DATA, "settings.json");
@@ -293,6 +293,6 @@ async function handler(req, res) {
 
 if (require.main === module) {
   const server = http.createServer((req, res) => { handler(req, res).catch(e => { try { send(res, 500, { error: e.message }); } catch {} }); });
-  server.listen(PORT, () => console.log(`LuxReel: http://localhost:${PORT}`));
+  server.listen(PORT, () => console.log(`MagicStory: http://localhost:${PORT}`));
 }
 module.exports = handler;
