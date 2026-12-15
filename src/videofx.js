@@ -93,10 +93,9 @@ async function burnSubtitles(input, assContent, output) {
   const assPath = output + ".ass";
   fs.writeFileSync(assPath, assContent, "utf8");
   const file = path.basename(assPath);
-  const inputName = path.basename(input);
   const outputName = path.basename(output);
   await run([
-    "-y", "-i", inputName,
+    "-y", "-i", path.resolve(input),
     "-vf", `subtitles='${file}'`,
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-c:a", "copy", outputName,
   ], 600000, path.dirname(assPath));

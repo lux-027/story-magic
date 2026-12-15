@@ -108,7 +108,7 @@ ${continuity}
 ${nextLine}
 
 Rules:
-- Total narration about ${words} words, split into scenes whose durations sum to ~${series.episodeSeconds} seconds (5-9 scenes).
+- Total narration MUST be at least ${words} words (about ${series.episodeSeconds} seconds of speech). Split into at least ${Math.max(6, Math.round(series.episodeSeconds/10))} scenes whose durations sum to ~${series.episodeSeconds} seconds.
 - Do NOT write abstract story summary. Every scene is physical direction.
 - Each scene object MUST have ALL of these fields:
   * "scene_id": number
@@ -130,8 +130,14 @@ Rules:
 Return ONLY JSON:
 {"title":"","description":"","tags":[""],"scenes":[{"scene_id":1,"duration":10,"narration_or_dialogue":"","voice_emotion":"tense","character_actions_and_expressions":"","visual_prompt":"","stock_query":"","sfx_prompt":""}]}
 ${instruction}`;
-  const ep = await generateJson(key, prompt);
+  let ep = await generateJson(key, prompt);
   ep.scenes = (ep.scenes || []).filter(sc => sc.narration_or_dialogue);
+  const total = ep.scenes.reduce((a, sc) => a + (sc.duration || 0), 0);
+  if (total < series.episodeSeconds * 0.6) {
+    const retry = await generateJson(key, prompt + `\n\nIMPORTANT: your previous answer was far too short (${Math.round(total)}s of ${series.episodeSeconds}s). Write MORE narration per scene and MORE scenes — total must reach ${series.episodeSeconds} seconds.`);
+    retry.scenes = (retry.scenes || []).filter(sc => sc.narration_or_dialogue);
+    if (retry.scenes.reduce((a, sc) => a + (sc.duration || 0), 0) > total) ep = retry;
+  }
   if (ep.scenes.length < 3) throw new Error("Sahne listesi eksik geldi");
   if (!ep.title.toLowerCase().includes("bölüm") && language !== "en")
     ep.title = `${series.name} • Bölüm ${episode.number}: ${ep.title}`;
