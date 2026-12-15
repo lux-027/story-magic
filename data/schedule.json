@@ -1,0 +1,9 @@
+{
+  "enabled": false,
+  "times": [
+    "10:00",
+    "20:00"
+  ],
+  "count": 2,
+  "days": "daily"
+}

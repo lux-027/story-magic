@@ -589,6 +589,41 @@ function renderLastVideo(history) {
     </div>`;
 }
 
+// ---------- Stüdyo: aktif seri kartı ----------
+function renderActiveSeries(s) {
+  const body = $("activeSeriesBody");
+  if (!body) return;
+  if (!s) {
+    body.innerHTML = `<p class="sub">Henüz aktif hikâye yok.</p>
+      <div class="actions"><button class="btn-secondary" onclick="showPage('contentPage')">Hikâye oluştur</button></div>`;
+    return;
+  }
+  const done = s.episodes.filter(e => e.file).length;
+  const pct = Math.round(done / s.episodes.length * 100);
+  const nextEp = s.episodes.find(e => !e.file);
+  body.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <div>
+        <b style="font-size:15px">${s.name}</b>
+        <p class="sub" style="margin-top:3px;font-size:12px">${s.genre} · ${done}/${s.episodes.length} bölüm tamamlandı</p>
+      </div>
+      <div style="font-size:22px;font-weight:750;color:var(--accent)">%${pct}</div>
+    </div>
+    <div style="margin-top:12px;height:6px;border-radius:3px;background:#26282e"><div style="height:100%;width:${pct}%;border-radius:3px;background:linear-gradient(90deg,var(--accent-dark),var(--accent))"></div></div>
+    ${nextEp ? `
+    <div style="margin-top:14px;background:#17181c;border:1px solid var(--line);border-radius:11px;padding:13px 15px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="status">SIRADAKİ — BÖLÜM ${nextEp.number}</span>
+      </div>
+      <b style="font-size:13.5px;display:block;margin-top:8px">${nextEp.title || "Bölüm " + nextEp.number}</b>
+      <p style="font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.55">${nextEp.summary || nextEp.synopsis || ""}</p>
+    </div>` : `
+    <div style="margin-top:14px;background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.25);border-radius:11px;padding:13px 15px">
+      <b style="font-size:13px;color:#6fd98a">Tüm bölümler üretildi — seri tamamlandı.</b>
+    </div>`}
+    <div class="actions"><button class="btn-secondary" onclick="showPage('contentPage');document.querySelector('[data-mode=series]').click()">Seriyi yönet</button></div>`;
+}
+
 // ---------- Genel durum ----------
 async function loadState() {
   try {
@@ -603,9 +638,10 @@ async function loadState() {
     $("kpiToday").textContent = today;
     $("kpiTotal").textContent = historyData.length;
     $("todayCount").textContent = today;
+    renderActiveSeries(st.series);
     $("produceHint").textContent = st.series
-      ? `Aktif hikâye: "${st.series.name}" — sıradaki bölüm üretilecek.`
-      : "Aktif hikâye yoksa önce İçerik ve ses sayfasından oluştur.";
+      ? `"${st.series.name}" serisinin sıradaki bölümü üretilir — süresine göre 4-10 dakika sürer.`
+      : "Hikâye yoksa tekli video üretebilir veya yeni seri oluşturabilirsin.";
   } catch {}
 }
 

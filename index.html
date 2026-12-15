@@ -246,23 +246,32 @@ a{color:var(--accent)}
   </div>
 
   <div class="grid2">
-    <div class="panel">
-      <div class="panel-head">
-        <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l1.7 4.9 4.9 1.7-4.9 1.7L12 16.7l-1.7-4.9-4.9-1.7 4.9-1.7z"/><path d="M18.6 14.6l.8 2.3 2.3.8-2.3.8-.8 2.3-.8-2.3-2.3-.8 2.3-.8z"/></svg></div>
-        <div><h2>Hızlı üretim</h2><p>Aktif hikâyenin sıradaki bölümünü veya tekli video üret.</p></div>
+    <div>
+      <div class="panel" id="activeSeriesPanel">
+        <div class="panel-head">
+          <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v15.5H6.5A2.5 2.5 0 004 21z"/><path d="M4 18.5A2.5 2.5 0 016.5 16H20"/></svg></div>
+          <div><h2>Aktif hikâye</h2><p>Seri ilerlemesi ve sıradaki bölüm.</p></div>
+        </div>
+        <div id="activeSeriesBody"><p class="sub">Henüz aktif hikâye yok — İçerik ve ses sayfasından bölümlü hikâye oluştur.</p></div>
       </div>
-      <div class="actions">
-        <button class="btn-primary" id="produceBtn">Sıradaki bölümü üret</button>
-        <button class="btn-secondary" onclick="showPage('contentPage')">Yeni içerik oluştur</button>
+      <div class="panel">
+        <div class="panel-head">
+          <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l1.7 4.9 4.9 1.7-4.9 1.7L12 16.7l-1.7-4.9-4.9-1.7 4.9-1.7z"/><path d="M18.6 14.6l.8 2.3 2.3.8-2.3.8-.8 2.3-.8-2.3-2.3-.8 2.3-.8z"/></svg></div>
+          <div><h2>Hızlı üretim</h2><p>Tek tıkla üretim başlat.</p></div>
+        </div>
+        <div class="actions" style="margin-top:4px">
+          <button class="btn-primary" id="produceBtn">Sıradaki bölümü üret</button>
+          <button class="btn-secondary" onclick="showPage('contentPage')">Tekli video oluştur</button>
+        </div>
+        <p class="sub" id="produceHint" style="margin-top:12px;font-size:12px">—</p>
       </div>
-      <p class="sub" id="produceHint" style="margin-top:12px">Aktif hikâye yoksa önce İçerik ve ses sayfasından oluştur.</p>
     </div>
     <div class="panel" id="lastVideoPanel">
       <div class="panel-head">
         <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5l4.5 2.5-4.5 2.5z" fill="currentColor" stroke="none"/></svg></div>
         <div><h2>Son video</h2><p id="lastVideoTitle">Henüz video üretilmedi</p></div>
       </div>
-      <div id="lastVideoBody"><p class="sub">İlk videon üretildiğinde burada görünür — izleyebilir, yükleyebilir veya silebilirsin.</p></div>
+      <div id="lastVideoBody"><p class="sub">İlk videon üretildiğinde burada önizlemesiyle görünür — izleyebilir, yükleyebilir veya silebilirsin.</p></div>
     </div>
   </div>
 </section>
