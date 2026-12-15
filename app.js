@@ -159,6 +159,7 @@ function collectSettings() {
     category: selectedCardName("catStrip"),
     tone: selectedCardName("toneStrip"),
     privacy: $("setPrivacy").value,
+    madeForKids: $("setKids").value === "yes",
   };
 }
 function saveSettings() {
@@ -167,7 +168,7 @@ function saveSettings() {
     api("/api/settings", "POST", collectSettings()).catch(() => {});
   }, 500);
 }
-["setLang", "setRate", "setCapColor", "setCapFont", "setPrivacy"].forEach(id => {
+["setLang", "setRate", "setCapColor", "setCapFont", "setPrivacy", "setKids"].forEach(id => {
   $(id)?.addEventListener("change", () => { saveSettings(); updateCapPreview(); });
 });
 
@@ -185,6 +186,7 @@ function applySettings(st) {
   if (st.rate && $("setRate")) $("setRate").value = st.rate;
   if (st.captionColor && $("setCapColor")) $("setCapColor").value = st.captionColor;
   if (st.privacy && $("setPrivacy")) $("setPrivacy").value = st.privacy;
+  if ($("setKids")) $("setKids").value = st.madeForKids ? "yes" : "no";
   if (st.category) selectCardByName("catStrip", st.category);
   if (st.tone) selectCardByName("toneStrip", st.tone);
   updateCapPreview();
