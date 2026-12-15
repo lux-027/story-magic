@@ -171,7 +171,7 @@ buildCards("toneStrip", tones, 0);
 buildCards("genreStrip", genres, 0);
 
 // ---------- Mod seçici ----------
-$("modeSeg").addEventListener("click", e => {
+$("modeSeg")?.addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) return;
   document.querySelectorAll("#modeSeg button").forEach(x => x.classList.remove("active"));
@@ -285,7 +285,7 @@ function renderSeriesGrid() {
 
 window.openSeries = id => {
   openSeriesId = id;
-  $("seriesHome").style.display = "none";
+  document.querySelectorAll("#contentPage > .panel, #contentPage > .grid2").forEach(el => el.style.display = "none");
   $("seriesDetail").style.display = "block";
   renderDetail();
   window.scrollTo(0, 0);
@@ -368,7 +368,7 @@ async function createPlan() {
 $("planBtn")?.addEventListener("click", createPlan);
 $("backToSeries")?.addEventListener("click", () => {
   $("seriesDetail").style.display = "none";
-  $("seriesHome").style.display = "block";
+  document.querySelectorAll("#contentPage > .panel, #contentPage > .grid2").forEach(el => el.style.display = "");
   refreshSeries();
 });
 
