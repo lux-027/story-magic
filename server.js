@@ -7,9 +7,10 @@ const yt = require("./src/youtube");
 const { createWorldBible } = require("./src/gemini");
 const { produceEpisode, OUT_ROOT } = require("./src/pipeline");
 
-const PORT = 5173;
+const PORT = process.env.PORT || 5173;
 const ROOT = __dirname;
-const DATA = path.join(ROOT, "data");
+const ON_VERCEL = !!process.env.VERCEL;
+const DATA = ON_VERCEL ? "/tmp/storymagic-data" : path.join(ROOT, "data");
 const KEYS_FILE = path.join(DATA, "keys.json");
 const SERIES_FILE = path.join(DATA, "series.json");
 const SETTINGS_FILE = path.join(DATA, "settings.json");
@@ -21,7 +22,13 @@ const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".
 
 const readJson = (f, fb) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return fb; } };
 const writeJson = (f, v) => fs.writeFileSync(f, JSON.stringify(v, null, 2));
-const keys = () => readJson(KEYS_FILE, {});
+const keys = () => {
+  const k = readJson(KEYS_FILE, {});
+  if (process.env.GEMINI_KEY) k.gemini = process.env.GEMINI_KEY;
+  if (process.env.PIXABAY_KEY) k.pixabay = process.env.PIXABAY_KEY;
+  if (process.env.PEXELS_KEY) k.pexels = process.env.PEXELS_KEY;
+  return k;
+};
 const jobs = new Map();
 
 function makeJob() {
@@ -111,7 +118,7 @@ async function api(req, res, url) {
 
   if (p === "/api/youtube/connect" && req.method === "GET") {
     try {
-      const redirect = `http://localhost:${PORT}/api/youtube/callback`;
+      const redirect = `${proto(req)}://${req.headers.host}/api/youtube/callback`;
       res.writeHead(302, { Location: yt.authUrl(redirect) });
       return res.end();
     } catch (e) { return send(res, 400, { error: e.message }); }
@@ -125,7 +132,7 @@ async function api(req, res, url) {
       return res.end();
     }
     try {
-      await yt.exchangeCode(code, `http://localhost:${PORT}/api/youtube/callback`);
+      await yt.exchangeCode(code, `${proto(req)}://${req.headers.host}/api/youtube/callback`);
       res.writeHead(302, { Location: "/#youtube-connected" });
     } catch {
       res.writeHead(302, { Location: "/#youtube-error" });
@@ -259,7 +266,11 @@ async function api(req, res, url) {
   return send(res, 404, { error: "endpoint yok: " + p });
 }
 
-const server = http.createServer((req, res) => {
+function proto(req) {
+  return req.headers["x-forwarded-proto"] || "http";
+}
+
+async function handler(req, res) {
   const url = new URL(req.url, "http://x");
   if (url.pathname.startsWith("/api/")) {
     api(req, res, url).catch(e => send(res, 500, { error: e.message }));
@@ -278,6 +289,10 @@ const server = http.createServer((req, res) => {
     return res.end("not found");
   }
   serveFile(res, file);
-});
+}
 
-server.listen(PORT, () => console.log(`LuxReel: http://localhost:${PORT}`));
+if (require.main === module) {
+  const server = http.createServer((req, res) => { handler(req, res).catch(e => { try { send(res, 500, { error: e.message }); } catch {} }); });
+  server.listen(PORT, () => console.log(`LuxReel: http://localhost:${PORT}`));
+}
+module.exports = handler;
