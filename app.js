@@ -138,6 +138,14 @@ window.prodCancelNow = async () => {
 };
 $("prodCancel")?.addEventListener("click", window.prodCancelNow);
 
+// panel açıkken aşağı kaydırma veya boş alana tıklama → arka plana al
+$("prodOverlay")?.addEventListener("wheel", e => {
+  if (e.deltaY > 10) $("prodMinimize")?.click();
+}, { passive: true });
+$("prodOverlay")?.addEventListener("click", e => {
+  if (e.target === $("prodOverlay")) $("prodMinimize")?.click();
+});
+
 async function pollJob(jobId, title) {
   activeJobId = jobId;
   for (;;) {
