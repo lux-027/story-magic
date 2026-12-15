@@ -1,0 +1,283 @@
+// LuxReel web sunucusu: statik dosyalar + üretim API'si
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const yt = require("./src/youtube");
+const { createWorldBible } = require("./src/gemini");
+const { produceEpisode, OUT_ROOT } = require("./src/pipeline");
+
+const PORT = 5173;
+const ROOT = __dirname;
+const DATA = path.join(ROOT, "data");
+const KEYS_FILE = path.join(DATA, "keys.json");
+const SERIES_FILE = path.join(DATA, "series.json");
+const SETTINGS_FILE = path.join(DATA, "settings.json");
+const HISTORY_FILE = path.join(DATA, "history.json");
+fs.mkdirSync(DATA, { recursive: true });
+fs.mkdirSync(OUT_ROOT, { recursive: true });
+
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml", ".mp4": "video/mp4", ".json": "application/json", ".ico": "image/x-icon", ".ttf": "font/ttf" };
+
+const readJson = (f, fb) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return fb; } };
+const writeJson = (f, v) => fs.writeFileSync(f, JSON.stringify(v, null, 2));
+const keys = () => readJson(KEYS_FILE, {});
+const jobs = new Map();
+
+function makeJob() {
+  const id = crypto.randomBytes(6).toString("hex");
+  const j = {
+    id, stage: "Başlatılıyor", pct: 0, done: false, error: null, result: null, startedAt: Date.now(),
+    progress(stage, pct) { this.stage = stage; this.pct = pct; },
+  };
+  jobs.set(id, j);
+  return j;
+}
+
+function body(req) {
+  return new Promise(resolve => {
+    let b = "";
+    req.on("data", c => b += c);
+    req.on("end", () => { try { resolve(JSON.parse(b || "{}")); } catch { resolve({}); } });
+  });
+}
+
+function send(res, code, data, type = "application/json") {
+  const payload = type === "application/json" ? JSON.stringify(data) : data;
+  res.writeHead(code, { "Content-Type": type, "Access-Control-Allow-Origin": "*" });
+  res.end(payload);
+}
+
+function serveFile(res, file) {
+  const ext = path.extname(file).toLowerCase();
+  const type = MIME[ext] || "application/octet-stream";
+  res.writeHead(200, { "Content-Type": type });
+  fs.createReadStream(file).pipe(res);
+}
+
+function activeSeries() {
+  const list = readJson(SERIES_FILE, []);
+  return list.find(s => s.active) || list[0] || null;
+}
+function saveSeries(series) {
+  const list = readJson(SERIES_FILE, []).filter(s => s.id !== series.id);
+  list.unshift(series);
+  writeJson(SERIES_FILE, list);
+}
+
+async function api(req, res, url) {
+  const p = url.pathname;
+
+  if (p === "/api/state" && req.method === "GET") {
+    const k = keys();
+    const s = activeSeries();
+    return send(res, 200, {
+      keys: { gemini: !!k.gemini, pixabay: !!k.pixabay, pexels: !!k.pexels },
+      youtube: { configured: !!yt.config(), connected: !!yt.tokens() },
+      series: s, settings: readJson(SETTINGS_FILE, {}),
+      history: readJson(HISTORY_FILE, []).slice(0, 30),
+    });
+  }
+
+  if (p === "/api/keys" && req.method === "POST") {
+    const b = await body(req);
+    const k = keys();
+    for (const f of ["gemini", "pixabay", "pexels"]) if (b[f]) k[f] = b[f].trim();
+    writeJson(KEYS_FILE, k);
+    return send(res, 200, { ok: true });
+  }
+
+  if (p === "/api/settings" && req.method === "POST") {
+    const b = await body(req);
+    writeJson(SETTINGS_FILE, { ...readJson(SETTINGS_FILE, {}), ...b });
+    return send(res, 200, { ok: true });
+  }
+
+  // ---- YouTube ----
+  if (p === "/api/youtube/config" && req.method === "POST") {
+    const b = await body(req);
+    let clientId = b.clientId, clientSecret = b.clientSecret;
+    if (b.json) {
+      try {
+        const j = JSON.parse(b.json);
+        const w = j.web || j.installed || {};
+        clientId = w.client_id || clientId; clientSecret = w.client_secret || clientSecret;
+      } catch { return send(res, 400, { error: "JSON okunamadı" }); }
+    }
+    if (!clientId || !clientSecret) return send(res, 400, { error: "clientId ve clientSecret gerekli" });
+    yt.saveConfig(clientId, clientSecret);
+    return send(res, 200, { ok: true });
+  }
+
+  if (p === "/api/youtube/connect" && req.method === "GET") {
+    try {
+      const redirect = `http://localhost:${PORT}/api/youtube/callback`;
+      res.writeHead(302, { Location: yt.authUrl(redirect) });
+      return res.end();
+    } catch (e) { return send(res, 400, { error: e.message }); }
+  }
+
+  if (p === "/api/youtube/callback" && req.method === "GET") {
+    const code = url.searchParams.get("code");
+    const err = url.searchParams.get("error");
+    if (err || !code) {
+      res.writeHead(302, { Location: "/#youtube-error" });
+      return res.end();
+    }
+    try {
+      await yt.exchangeCode(code, `http://localhost:${PORT}/api/youtube/callback`);
+      res.writeHead(302, { Location: "/#youtube-connected" });
+    } catch {
+      res.writeHead(302, { Location: "/#youtube-error" });
+    }
+    return res.end();
+  }
+
+  if (p === "/api/youtube/channel" && req.method === "GET") {
+    try { return send(res, 200, await yt.channelInfo()); }
+    catch (e) { return send(res, 400, { error: e.message }); }
+  }
+
+  if (p === "/api/youtube/disconnect" && req.method === "POST") {
+    yt.disconnect();
+    return send(res, 200, { ok: true });
+  }
+
+  // ---- Seri ----
+  if (p === "/api/series/plan" && req.method === "POST") {
+    const b = await body(req);
+    const k = keys();
+    if (!k.gemini) return send(res, 400, { error: "Önce Ayarlar'dan Gemini API anahtarını kaydet." });
+    const j = makeJob();
+    (async () => {
+      try {
+        j.progress("Evren ve karakter kartı oluşturuluyor", 20);
+        const series = await createWorldBible(k.gemini, {
+          genre: b.genre || "Korku ve Gerilim",
+          episodeCount: b.episodeCount || 10,
+          episodeSeconds: b.episodeSeconds || 90,
+          idea: b.idea || "", language: readJson(SETTINGS_FILE, {}).language || "tr",
+        });
+        series.id = crypto.randomBytes(8).toString("hex");
+        series.active = true; series.approved = false;
+        series.createdAt = new Date().toISOString();
+        const old = readJson(SERIES_FILE, []);
+        old.forEach(s => s.active = false);
+        writeJson(SERIES_FILE, old);
+        saveSeries(series);
+        j.progress("Plan hazır", 100);
+        j.done = true; j.result = series;
+      } catch (e) { j.done = true; j.error = e.message; }
+    })();
+    return send(res, 200, { jobId: j.id });
+  }
+
+  if (p === "/api/series/approve" && req.method === "POST") {
+    const s = activeSeries();
+    if (!s) return send(res, 400, { error: "Aktif seri yok" });
+    s.approved = true;
+    saveSeries(s);
+    return send(res, 200, { ok: true });
+  }
+
+  if (p === "/api/series/update" && req.method === "POST") {
+    const b = await body(req);
+    const s = activeSeries();
+    if (!s) return send(res, 400, { error: "Aktif seri yok" });
+    Object.assign(s, b);
+    saveSeries(s);
+    return send(res, 200, { ok: true });
+  }
+
+  if (p === "/api/episode/produce" && req.method === "POST") {
+    const b = await body(req);
+    const k = keys();
+    if (!k.gemini) return send(res, 400, { error: "Gemini API anahtarı eksik." });
+    if (!k.pixabay && !k.pexels) return send(res, 400, { error: "Pixabay veya Pexels anahtarı gerekli." });
+    const s = activeSeries();
+    if (!s) return send(res, 400, { error: "Aktif seri yok" });
+    const epNum = b.number || (s.episodes.find(e => !e.file)?.number);
+    const episode = s.episodes.find(e => e.number === epNum);
+    if (!episode) return send(res, 400, { error: "Bölüm bulunamadı" });
+    const j = makeJob();
+    const settings = { language: "tr", captions: true, ...readJson(SETTINGS_FILE, {}), extraInstruction: b.instruction || "" };
+    (async () => {
+      try {
+        const result = await produceEpisode({ keys: k, series: s, episode, settings, job: j });
+        episode.file = result.fileName; episode.title = result.title; episode.status = "Üretildi";
+        episode.producedAt = new Date().toISOString();
+        saveSeries(s);
+        const hist = readJson(HISTORY_FILE, []);
+        hist.unshift({ ...result, series: s.name, episode: epNum, date: new Date().toISOString(), uploaded: false });
+        writeJson(HISTORY_FILE, hist.slice(0, 60));
+        j.done = true; j.result = result;
+      } catch (e) { j.done = true; j.error = e.message; }
+    })();
+    return send(res, 200, { jobId: j.id });
+  }
+
+  if (p === "/api/episode/upload" && req.method === "POST") {
+    const b = await body(req);
+    const hist = readJson(HISTORY_FILE, []);
+    const item = hist.find(h => h.fileName === b.fileName);
+    if (!item) return send(res, 400, { error: "Video bulunamadı" });
+    const j = makeJob();
+    (async () => {
+      try {
+        j.progress("YouTube'a yükleniyor", 40);
+        const id = await yt.uploadVideo({
+          file: path.join(OUT_ROOT, item.fileName), title: item.title,
+          description: item.description, tags: item.tags,
+          privacy: b.privacy || "private", madeForKids: b.madeForKids,
+        });
+        item.uploaded = true; item.youtubeId = id;
+        writeJson(HISTORY_FILE, hist);
+        j.progress("Yüklendi", 100);
+        j.done = true; j.result = { youtubeId: id, url: "https://youtube.com/shorts/" + id };
+      } catch (e) { j.done = true; j.error = e.message; }
+    })();
+    return send(res, 200, { jobId: j.id });
+  }
+
+  if (p.startsWith("/api/jobs/") && req.method === "GET") {
+    const j = jobs.get(p.split("/").pop());
+    return j ? send(res, 200, j) : send(res, 404, { error: "job yok" });
+  }
+
+  if (p === "/api/history/delete" && req.method === "POST") {
+    const b = await body(req);
+    let hist = readJson(HISTORY_FILE, []);
+    const item = hist.find(h => h.fileName === b.fileName);
+    if (item && !item.keepFile) {
+      try { fs.unlinkSync(path.join(OUT_ROOT, item.fileName)); } catch {}
+    }
+    hist = hist.filter(h => h.fileName !== b.fileName);
+    writeJson(HISTORY_FILE, hist);
+    return send(res, 200, { ok: true });
+  }
+
+  return send(res, 404, { error: "endpoint yok: " + p });
+}
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, "http://x");
+  if (url.pathname.startsWith("/api/")) {
+    api(req, res, url).catch(e => send(res, 500, { error: e.message }));
+    return;
+  }
+  if (url.pathname.startsWith("/media/")) {
+    const file = path.join(OUT_ROOT, decodeURIComponent(url.pathname.slice(7)));
+    if (!file.startsWith(OUT_ROOT) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+    return serveFile(res, file);
+  }
+  let rel = decodeURIComponent(url.pathname);
+  if (rel === "/") rel = "/index.html";
+  const file = path.join(ROOT, rel);
+  if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    res.writeHead(404);
+    return res.end("not found");
+  }
+  serveFile(res, file);
+});
+
+server.listen(PORT, () => console.log(`LuxReel: http://localhost:${PORT}`));

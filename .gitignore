@@ -1,0 +1,8 @@
+node_modules/
+data/output/
+data/keys.json
+data/youtube-token.json
+data/youtube-config.json
+server.log
+contact*.png
+e2e-test.js

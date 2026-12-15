@@ -1,0 +1,14 @@
+{
+  "name": "luxreel-webui",
+  "private": true,
+  "version": "0.2.0",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "msedge-tts": "^2.1.1",
+    "ffmpeg-static": "^5.2.0",
+    "ws": "^8.18.0"
+  }
+}

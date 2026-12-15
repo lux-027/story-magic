@@ -1,0 +1,142 @@
+// Gemini JSON üretim yardımcıları + sinematik sahne promptları
+const MODELS = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-flash-lite-latest"];
+
+async function callJson(key, prompt, model) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: "application/json", temperature: 1.0 },
+    }),
+    signal: AbortSignal.timeout(75000),
+  });
+  const raw = await res.text();
+  if (!res.ok) {
+    let msg = raw.slice(0, 250);
+    try { msg = JSON.parse(raw).error.message; } catch {}
+    throw new Error(`${model}: ${res.status} ${msg}`);
+  }
+  let text = JSON.parse(raw).candidates[0].content.parts[0].text.trim();
+  if (text.startsWith("```")) text = text.slice(text.indexOf("\n") + 1, text.lastIndexOf("```"));
+  return JSON.parse(text);
+}
+
+async function generateJson(key, prompt) {
+  const errors = [];
+  for (let round = 0; round < 2; round++) {
+    for (const model of MODELS) {
+      try { return await callJson(key, prompt, model); }
+      catch (e) { errors.push(e.message); }
+    }
+    await new Promise(r => setTimeout(r, 8000 * (round + 1)));
+  }
+  throw new Error("Yapay zekâ yanıtı alınamadı: " + errors.slice(-2).join(" | "));
+}
+
+// AŞAMA 1: Sabit karakter ve mekân kartı (Character & World Bible)
+async function createWorldBible(key, { genre, episodeCount, episodeSeconds, idea, language }) {
+  const lang = language === "en" ? "English" : "Turkish (Türkçe)";
+  const prompt = `You are a premium serialized-fiction showrunner for vertical YouTube Shorts.
+Design ONE binge-worthy episodic micro-series with a FIXED character and world bible.
+
+Genre: ${genre}
+Language: ${lang}
+Target episode count: ${episodeCount}
+Episode length: about ${episodeSeconds} seconds each.
+${idea ? "User idea: " + idea : "Create the concept yourself."}
+
+Requirements:
+- Original, safe fiction. No real-person defamation, no instructions for harm, no graphic gore.
+- A strong central mystery and continuous escalation.
+- "characters": array of 1-3 recurring characters. For EACH write:
+  * "name", "role"
+  * "appearance_en": a CONCRETE unchangeable visual description in ENGLISH used verbatim in every image/video prompt:
+    age, face shape, hair color and style, eye details, exact outfit, notable accessories. Be extremely specific and physical.
+- "world_card_en": fixed location and atmosphere description in ENGLISH: lighting, color palette, weather, time of day,
+  recurring props and mood, written as reusable prompt text.
+- "visual_style_en": fixed cinematic style in ENGLISH: camera type, lens, lighting style, film grain, color grade.
+- Episode summaries concise but concrete: place, conflict, discovery, turn.
+- "hook": the exact attention-grabbing opening idea. "cliffhanger": final unresolved beat leading to next episode.
+- Episode 1 must be unusually gripping and understandable without context.
+
+Return ONLY JSON:
+{"name":"","concept":"","atmosphere":"","visual_style_en":"","world_card_en":"",
+ "characters":[{"name":"","role":"","appearance_en":""}],
+ "episodes":[{"number":1,"title":"","synopsis":"","hook":"","cliffhanger":""}]}`;
+  const series = await generateJson(key, prompt);
+  series.genre = genre;
+  series.targetEpisodes = episodeCount;
+  series.episodeSeconds = episodeSeconds;
+  series.episodes = (series.episodes || []).filter(e => e.title).sort((a, b) => a.number - b.number).slice(0, episodeCount);
+  series.episodes.forEach((e, i) => { e.number = i + 1; e.status = "Planlandı"; });
+  if (!series.name || series.episodes.length < Math.min(3, episodeCount))
+    throw new Error("Seri planı eksik geldi, tekrar dene.");
+  return series;
+}
+
+// AŞAMA 2: Film yönetmeni sahne JSON'u (aksiyon + mimik + kamera + sfx)
+async function createEpisodeScenes(key, series, episode, extraInstruction, language) {
+  const lang = language === "en" ? "English" : "Turkish (Türkçe)";
+  const words = Math.round(series.episodeSeconds * 2.3);
+  const previous = series.episodes.filter(e => e.number < episode.number)
+    .map(e => `${e.number}. ${e.title}: ${e.synopsis}`);
+  const continuity = previous.length === 0 ? "This is the first episode." : "Continuity so far:\n- " + previous.join("\n- ");
+  const nextEp = series.episodes.find(e => e.number === episode.number + 1);
+  const nextLine = nextEp ? `Next episode will be: ${nextEp.title} — ${nextEp.synopsis}`
+    : "This is the finale; resolve the central mystery but leave a haunting final image.";
+  const charCards = (series.characters || []).map(c => `- ${c.name} (${c.role}): ${c.appearance_en}`).join("\n");
+  const instruction = extraInstruction ? `\nIMPORTANT USER INSTRUCTION (highest priority):\n${extraInstruction}` : "";
+  const prompt = `You are an elite film director and screenwriter for vertical cinematic YouTube Shorts.
+Write the complete scene-by-scene production script for ONE episode as strict JSON.
+
+Series: ${series.name}
+Genre: ${series.genre}
+Concept: ${series.concept}
+World card (FIXED, use verbatim): ${series.world_card_en}
+Visual style (FIXED, use verbatim): ${series.visual_style_en}
+Characters (FIXED appearances, never change):
+${charCards}
+Language of narration: ${lang}
+
+Episode ${episode.number}: ${episode.title}
+Episode plan: ${episode.synopsis}
+Required opening hook: ${episode.hook}
+Required ending cliffhanger: ${episode.cliffhanger}
+${continuity}
+${nextLine}
+
+Rules:
+- Total narration about ${words} words, split into scenes whose durations sum to ~${series.episodeSeconds} seconds (5-9 scenes).
+- Do NOT write abstract story summary. Every scene is physical direction.
+- Each scene object MUST have ALL of these fields:
+  * "scene_id": number
+  * "duration": seconds (number)
+  * "narration_or_dialogue": spoken text in ${lang}
+  * "voice_emotion": one of panicked, breathless, tense, whispered, calm, sorrowful, urgent, awed
+  * "character_actions_and_expressions": physical action + facial micro-expressions in ENGLISH
+    (e.g. eyebrows knitting, eyes widening, trembling hand gripping the doorknob, stepping back, breath fogging)
+  * "visual_prompt": rich ENGLISH image prompt = fixed character/world card + the physical action/expression +
+    camera angle/movement + cinematic light/lens detail. Never change character appearance.
+  * "stock_query": 2-3 simple ENGLISH words naming a concrete filmable subject for stock footage fallback
+    (e.g. "dark hallway", "candle flame", "foggy forest").
+  * "sfx_prompt": ambient + tension sound design description in ENGLISH (e.g. distant wind, low drone, floorboard creak).
+- First scene begins with the strongest possible hook. Last scene ends exactly on the cliffhanger.
+- Fiction only; no real claims, no graphic gore.
+- "title": max 65 chars, compelling. "description": SEO short summary + question inviting theories + hashtags with #shorts.
+- "tags": 10-15 relevant search phrases.
+
+Return ONLY JSON:
+{"title":"","description":"","tags":[""],"scenes":[{"scene_id":1,"duration":10,"narration_or_dialogue":"","voice_emotion":"tense","character_actions_and_expressions":"","visual_prompt":"","stock_query":"","sfx_prompt":""}]}
+${instruction}`;
+  const ep = await generateJson(key, prompt);
+  ep.scenes = (ep.scenes || []).filter(sc => sc.narration_or_dialogue);
+  if (ep.scenes.length < 3) throw new Error("Sahne listesi eksik geldi");
+  if (!ep.title.toLowerCase().includes("bölüm") && language !== "en")
+    ep.title = `${series.name} • Bölüm ${episode.number}: ${ep.title}`;
+  if (!ep.description.includes("#shorts")) ep.description += "\n\n#shorts";
+  return ep;
+}
+
+module.exports = { generateJson, createWorldBible, createEpisodeScenes };

@@ -1,0 +1,106 @@
+// FFmpeg yardımcıları: sahne klibi dönüştürme, birleştirme, altyazı
+const fs = require("fs");
+const path = require("path");
+const { execFile } = require("child_process");
+const ffmpeg = require("ffmpeg-static");
+
+function run(args, timeoutMs = 300000, cwd = undefined) {
+  return new Promise((resolve, reject) => {
+    execFile(ffmpeg, args, { timeout: timeoutMs, cwd }, (err, stdout, stderr) => {
+      if (err) reject(new Error("ffmpeg: " + (stderr || err.message).slice(-400)));
+      else resolve(stdout);
+    });
+  });
+}
+
+async function probeDuration(file) {
+  const ffprobe = ffmpeg.replace(/ffmpeg(\.exe)?$/i, m => m.replace(/ffmpeg/i, "ffprobe"));
+  return new Promise(resolve => {
+    execFile(ffprobe, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], (err, stdout) => {
+      const v = parseFloat((stdout || "").trim());
+      resolve(err || !isFinite(v) ? 0 : v);
+    });
+  });
+}
+
+// Klibi dikey 1080x1920 / 30fps formatına çevirir; süre sesteğin altındaysa döngüler
+async function normalizeClip(input, output, needSeconds) {
+  const clipDur = await probeDuration(input);
+  const speed = clipDur > 0 ? Math.min(1.15, Math.max(0.75, clipDur / needSeconds)) : 1;
+  const args = [
+    "-y", "-stream_loop", "-1", "-i", input,
+    "-t", needSeconds.toFixed(3),
+    "-vf", `setpts=PTS/${speed.toFixed(4)},scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920,fps=30,eq=saturation=1.06:contrast=1.03`,
+    "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", output,
+  ];
+  await run(args);
+  return output;
+}
+
+// Ses + video birleştir, altyazıları yak, bölüm sonu oluştur
+async function muxScene(video, audio, output, seconds) {
+  await run([
+    "-y", "-i", video, "-i", audio,
+    "-t", seconds.toFixed(3),
+    "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", output,
+  ]);
+  return output;
+}
+
+async function concatScenes(files, output) {
+  const list = files.map(f => "file '" + f.replace(/'/g, "'\\''") + "'").join("\n");
+  const listPath = output + ".list.txt";
+  fs.writeFileSync(listPath, list);
+  await run(["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-c:a", "aac", "-b:a", "160k", output]);
+  fs.unlinkSync(listPath);
+  return output;
+}
+
+// ASS altyazı: kelime kelime büyük yazı
+function buildAss(allWords, color, font, totalSec) {
+  const colors = { "Sarı": "&H0000E5FF", "Beyaz": "&H00FFFFFF", "Yeşil": "&H0066FF33", "Turuncu": "&H000099FF" };
+  const ass = colors[color] || colors["Sarı"];
+  const safeFont = (font || "Arial").replace(/[^\w ]/g, "");
+  let out = `[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Main,${safeFont},64,${ass},&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,7,2,2,60,60,420,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+`;
+  const fmt = t => {
+    const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = (t % 60);
+    return `${h}:${String(m).padStart(2, "0")}:${s.toFixed(2).padStart(5, "0")}`;
+  };
+  const words = allWords.filter(w => w.start < totalSec + 1);
+  // kelimeleri 2-3'lü gruplar halinde göster
+  for (let i = 0; i < words.length; i += 2) {
+    const group = words.slice(i, i + 2);
+    const text = group.map(w => w.word).join(" ").toUpperCase();
+    const start = group[0].start, end = Math.min(group[group.length - 1].end + 0.08, totalSec);
+    if (end <= start) continue;
+    out += `Dialogue: 0,${fmt(start)},${fmt(end)},Main,,0,0,0,,${text.replace(/[{}\\]/g, "")}\n`;
+  }
+  return out;
+}
+
+async function burnSubtitles(input, assContent, output) {
+  const assPath = output + ".ass";
+  fs.writeFileSync(assPath, assContent, "utf8");
+  const file = path.basename(assPath);
+  const inputName = path.basename(input);
+  const outputName = path.basename(output);
+  await run([
+    "-y", "-i", inputName,
+    "-vf", `subtitles='${file}'`,
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-c:a", "copy", outputName,
+  ], 600000, path.dirname(assPath));
+  return output;
+}
+
+module.exports = { run, probeDuration, normalizeClip, muxScene, concatScenes, buildAss, burnSubtitles };
