@@ -353,20 +353,49 @@ function renderDetail() {
       </div>`).join("") +
       (s.world_card_en ? `<div style="background:#17181c;border:1px solid var(--line);border-radius:11px;padding:13px 15px"><b style="font-size:13px">Mekân ve atmosfer</b><p style="font-size:12px;color:var(--muted);margin-top:5px;line-height:1.55">${s.world_card_en}</p></div>` : "");
   }
-  $("sdEpisodes").innerHTML = s.episodes.map(e => `
-    <div class="epcard">
-      <div class="epnum">${e.number}</div>
-      <div style="flex:1">
-        <b>${e.title || "Bölüm " + e.number}</b>
-        <p>${e.summary || e.synopsis || ""}</p>
-        ${e.file ? `<video class="video-inline" controls preload="metadata" src="/media/${encodeURIComponent(e.file)}"></video>` : ""}
+  renderEpisodesPage(s, epPage);
+}
+
+const EP_PAGE_SIZE = 2;
+let epPage = 0;
+
+function epCover(s) {
+  const covers = { "Korku ve Gerilim": "mystery", "Gizem": "curious", "Bilim Kurgu": "space", "Karanlık Fantastik": "fairy" };
+  return covers[s.genre] || "mystery";
+}
+
+window.epGoPage = n => {
+  const s = allSeries.find(x => x.id === openSeriesId);
+  if (!s) return;
+  const pages = Math.ceil(s.episodes.length / EP_PAGE_SIZE);
+  epPage = Math.max(0, Math.min(pages - 1, n));
+  renderEpisodesPage(s, epPage);
+};
+
+function renderEpisodesPage(s, page) {
+  const pages = Math.ceil(s.episodes.length / EP_PAGE_SIZE);
+  const items = s.episodes.slice(page * EP_PAGE_SIZE, page * EP_PAGE_SIZE + EP_PAGE_SIZE);
+  const cover = epCover(s);
+  $("sdEpisodes").innerHTML = `<div style="display:flex;flex-direction:column;gap:14px">` + items.map(e => `
+    <div style="background:#17181c;border:1px solid var(--line);border-radius:13px;overflow:hidden">
+      <div style="position:relative;height:130px">
+        <img src="assets/${cover}.jpg" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.style.display='none'">
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 20%,rgba(10,10,14,.92))"></div>
+        <div style="position:absolute;left:12px;bottom:9px;right:12px;display:flex;align-items:center;gap:9px">
+          <span style="width:30px;height:30px;border-radius:8px;background:var(--accent);color:#001018;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0">${e.number}</span>
+          <b style="font-size:13.5px;text-shadow:0 1px 6px rgba(0,0,0,.8)">${e.title || "Bölüm " + e.number}</b>
+        </div>
+        ${e.file ? '<span class="status ok" style="position:absolute;top:9px;right:9px">HAZIR</span>' : ""}
       </div>
-      <div style="display:flex;flex-direction:column;gap:6px;align-self:center">
+      <div style="padding:12px 14px">
+        <p style="font-size:12px;color:var(--muted);line-height:1.55;min-height:54px">${e.summary || e.synopsis || ""}</p>
         ${e.file
-          ? `<span class="status ok">HAZIR</span>`
-          : `<button class="btn-primary" style="padding:7px 13px;font-size:12.5px" onclick="produceEp('${s.id}',${e.number},this)">Üret</button>`}
+          ? `<video class="video-inline" controls preload="metadata" src="/media/${encodeURIComponent(e.file)}"></video>`
+          : `<button class="btn-primary" style="width:100%;justify-content:center;margin-top:4px;padding:8px;font-size:12.5px" onclick="produceEp('${s.id}',${e.number},this)">Bölümü üret</button>`}
       </div>
-    </div>`).join("");
+    </div>`).join("") + `</div>` +
+    (pages > 1 ? `<div style="display:flex;gap:7px;justify-content:center;margin-top:16px">` +
+      Array.from({ length: pages }, (_, i) => `<button onclick="epGoPage(${i})" style="min-width:34px;height:34px;border-radius:9px;border:1px solid ${i === page ? "var(--accent)" : "var(--line)"};background:${i === page ? "rgba(76,194,255,.15)" : "var(--input)"};color:${i === page ? "var(--accent)" : "var(--muted)"};font-size:13px;font-weight:650;cursor:pointer">${i + 1}</button>`).join("") + `</div>` : "");
 }
 
 window.produceEp = async (seriesId, number, btn) => {
