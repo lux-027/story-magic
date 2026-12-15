@@ -40,26 +40,60 @@ function stageToStep(stage) {
   return 1;
 }
 
+let prodTarget = 0, prodShown = 0, prodTimer = null, prodStartTime = 0, prodStageText = "";
+
 function prodShow(title) {
   $("prodTitle").textContent = title || "Video üretiliyor";
   $("prodOverlay").classList.add("show");
+  prodTarget = 0; prodShown = 0; prodStartTime = Date.now();
   prodUpdate(0, "Hazırlanıyor");
+  clearInterval(prodTimer);
+  prodTimer = setInterval(() => {
+    // hedefe akıcı yaklaş; uzun aşamalarda yavaşça kendiliğinden ilerle
+    if (prodShown < prodTarget) prodShown = Math.min(prodTarget, prodShown + (prodTarget - prodShown) * 0.12 + 0.15);
+    else if (prodTarget < 95) prodShown = Math.min(prodTarget + 6, prodShown + 0.08);
+    paintProd();
+  }, 120);
+}
+function fmtElapsed() {
+  const s = Math.floor((Date.now() - prodStartTime) / 1000);
+  return s < 60 ? s + " sn" : Math.floor(s / 60) + " dk " + (s % 60) + " sn";
+}
+function paintProd() {
+  const C = 169.6;
+  const pct = Math.min(100, prodShown);
+  $("ringFg").style.strokeDashoffset = C - (C * pct / 100);
+  $("prodPct").textContent = Math.round(pct);
+  $("prodStage").textContent = prodStageText + " · " + fmtElapsed();
+  $("prodBar").style.width = pct + "%";
+}
+function stageDetail(stage) {
+  const s = stage || "";
+  if (/senaryo/i.test(s)) return "Yapay zekâ sahne senaryosunu yazıyor";
+  if (/evren|karakter/i.test(s)) return "Evren ve karakter kartları oluşturuluyor";
+  const m = s.match(/Sahne (\d+)\/(\d+)/i);
+  if (m && /seslendirme/i.test(s)) return `Sahne ${m[1]}/${m[2]} — duygulu seslendirme üretiliyor`;
+  if (m && /görüntü|görsel|klip/i.test(s)) return `Sahne ${m[1]}/${m[2]} — görüntü bulunuyor ve işleniyor`;
+  if (/birleş/i.test(s)) return "Sahneler tek videoda birleştiriliyor";
+  if (/altyazı/i.test(s)) return "Kelime zamanlamalı altyazılar işleniyor";
+  if (/hazır/i.test(s)) return "Video hazır";
+  return s;
 }
 function prodUpdate(pct, stage) {
-  const C = 169.6;
-  $("ringFg").style.strokeDashoffset = C - (C * Math.min(100, pct) / 100);
-  $("prodPct").textContent = Math.round(pct);
-  $("prodStage").textContent = stage || "";
-  $("prodBar").style.width = Math.min(100, pct) + "%";
+  prodTarget = Math.max(prodTarget, pct || 0);
+  prodStageText = stageDetail(stage);
   const cur = stageToStep(stage);
   $("prodSteps").innerHTML = STEP_DEFS.map((label, i) => {
-    const cls = i < cur || pct >= 100 ? "done" : i === cur ? "run" : "";
-    const mark = i < cur || pct >= 100 ? "✓" : i === cur ? "●" : "";
+    const done = i < cur || pct >= 100;
+    const cls = done ? "done" : i === cur ? "run" : "";
+    const mark = done ? "✓" : i === cur ? "●" : "";
     return `<div class="pstep ${cls}"><span class="sdot">${mark}</span>${label}</div>`;
   }).join("");
+  paintProd();
 }
 function prodHide() {
-  setTimeout(() => $("prodOverlay").classList.remove("show"), 700);
+  prodTarget = 100;
+  setTimeout(() => { clearInterval(prodTimer); $("prodOverlay").classList.remove("show"); }, 900);
 }
 
 async function pollJob(jobId, title) {
