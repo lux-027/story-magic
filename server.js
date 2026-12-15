@@ -29,17 +29,23 @@ const keys = () => {
   if (process.env.PEXELS_KEY) k.pexels = process.env.PEXELS_KEY;
   return k;
 };
-const jobs = new Map();
+const JOBS_DIR = path.join(DATA, "jobs");
+fs.mkdirSync(JOBS_DIR, { recursive: true });
+
+function jobFile(id) { return path.join(JOBS_DIR, id + ".json"); }
+function readJob(id) { try { return JSON.parse(fs.readFileSync(jobFile(id), "utf8")); } catch { return null; } }
+function writeJob(j) { try { fs.writeFileSync(jobFile(j.id), JSON.stringify(j)); } catch {} }
 
 function makeJob() {
   const id = crypto.randomBytes(6).toString("hex");
   const j = {
     id, stage: "Başlatılıyor", pct: 0, done: false, error: null, result: null, startedAt: Date.now(),
-    progress(stage, pct) { this.stage = stage; this.pct = pct; },
+    progress(stage, pct) { this.stage = stage; this.pct = pct; writeJob(this); },
   };
-  jobs.set(id, j);
+  writeJob(j);
   return j;
 }
+function finishJob(j) { j.done = true; writeJob(j); }
 
 function body(req) {
   return new Promise(resolve => {
@@ -151,6 +157,10 @@ async function api(req, res, url) {
   }
 
   // ---- Seri ----
+  if (p === "/api/series/list" && req.method === "GET") {
+    return send(res, 200, readJson(SERIES_FILE, []));
+  }
+
   if (p === "/api/series/plan" && req.method === "POST") {
     const b = await body(req);
     const k = keys();
@@ -173,15 +183,16 @@ async function api(req, res, url) {
         writeJson(SERIES_FILE, old);
         saveSeries(series);
         j.progress("Plan hazır", 100);
-        j.done = true; j.result = series;
-      } catch (e) { j.done = true; j.error = e.message; }
+        j.result = series; finishJob(j);
+      } catch (e) { j.error = e.message; finishJob(j); }
     })();
     return send(res, 200, { jobId: j.id });
   }
 
   if (p === "/api/series/approve" && req.method === "POST") {
-    const s = activeSeries();
-    if (!s) return send(res, 400, { error: "Aktif seri yok" });
+    const b = await body(req);
+    const s = (readJson(SERIES_FILE, []).find(x => x.id === b.seriesId)) || activeSeries();
+    if (!s) return send(res, 400, { error: "Seri yok" });
     s.approved = true;
     saveSeries(s);
     return send(res, 200, { ok: true });
@@ -201,8 +212,9 @@ async function api(req, res, url) {
     const k = keys();
     if (!k.gemini) return send(res, 400, { error: "Gemini API anahtarı eksik." });
     if (!k.pixabay && !k.pexels) return send(res, 400, { error: "Pixabay veya Pexels anahtarı gerekli." });
-    const s = activeSeries();
-    if (!s) return send(res, 400, { error: "Aktif seri yok" });
+    const allSeries = readJson(SERIES_FILE, []);
+    const s = b.seriesId ? allSeries.find(x => x.id === b.seriesId) : activeSeries();
+    if (!s) return send(res, 400, { error: "Seri bulunamadı" });
     const epNum = b.number || (s.episodes.find(e => !e.file)?.number);
     const episode = s.episodes.find(e => e.number === epNum);
     if (!episode) return send(res, 400, { error: "Bölüm bulunamadı" });
@@ -217,8 +229,8 @@ async function api(req, res, url) {
         const hist = readJson(HISTORY_FILE, []);
         hist.unshift({ ...result, series: s.name, episode: epNum, date: new Date().toISOString(), uploaded: false });
         writeJson(HISTORY_FILE, hist.slice(0, 60));
-        j.done = true; j.result = result;
-      } catch (e) { j.done = true; j.error = e.message; }
+        j.result = result; finishJob(j);
+      } catch (e) { j.error = e.message; finishJob(j); }
     })();
     return send(res, 200, { jobId: j.id });
   }
@@ -240,14 +252,14 @@ async function api(req, res, url) {
         item.uploaded = true; item.youtubeId = id;
         writeJson(HISTORY_FILE, hist);
         j.progress("Yüklendi", 100);
-        j.done = true; j.result = { youtubeId: id, url: "https://youtube.com/shorts/" + id };
-      } catch (e) { j.done = true; j.error = e.message; }
+        j.result = { youtubeId: id, url: "https://youtube.com/shorts/" + id }; finishJob(j);
+      } catch (e) { j.error = e.message; finishJob(j); }
     })();
     return send(res, 200, { jobId: j.id });
   }
 
   if (p.startsWith("/api/jobs/") && req.method === "GET") {
-    const j = jobs.get(p.split("/").pop());
+    const j = readJob(p.split("/").pop());
     return j ? send(res, 200, j) : send(res, 404, { error: "job yok" });
   }
 

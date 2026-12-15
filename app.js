@@ -47,60 +47,125 @@ function selectedCardName(stripId) {
   return el ? el.textContent.trim() : "";
 }
 
-// ---------- Seri planı ----------
-function renderSeries(series) {
-  const list = $("epList");
-  if (!list || !series) return;
-  list.innerHTML = series.episodes.map(e => `
-    <div class="epcard"><div class="epnum">${e.number}</div><div>
-      <b>${e.title || "Bölüm " + e.number}</b>
-      <p>${e.summary || ""}</p>
-      ${e.file ? `<video class="video-inline" controls preload="metadata" src="/media/${encodeURIComponent(e.file)}"></video>` : ""}
-    </div></div>`).join("");
-  const h = document.querySelector(".series-only .panel:last-child .panel-head p");
-  if (h) h.textContent = `${series.name} — ${series.episodes.filter(x => x.file).length}/${series.episodes.length} bölüm üretildi`;
+// ---------- Seri / Hikâyeler ----------
+let allSeries = [];
+let openSeriesId = null;
+
+function seriesCard(s) {
+  const done = s.episodes.filter(e => e.file).length;
+  return `<div class="vcard" style="flex:none;cursor:pointer" onclick="openSeries('${s.id}')">
+    <div class="cap" style="padding:14px">
+      <b style="font-size:14px">${s.name}</b>
+      <span>${s.genre} · ${done}/${s.episodes.length} bölüm üretildi</span>
+      <div style="margin-top:8px;height:5px;border-radius:3px;background:#2a2a2a"><div style="height:100%;width:${Math.round(done / s.episodes.length * 100)}%;border-radius:3px;background:var(--accent)"></div></div>
+    </div>
+  </div>`;
 }
+
+function renderSeriesGrid() {
+  const grid = $("seriesGrid");
+  if (!grid) return;
+  grid.innerHTML = allSeries.length ? allSeries.map(seriesCard).join("") : '<p class="sub">Henüz hikâye yok — yukarıdan ilk serini oluştur.</p>';
+}
+
+window.openSeries = id => {
+  openSeriesId = id;
+  $("seriesHome").style.display = "none";
+  $("seriesDetail").style.display = "block";
+  renderDetail();
+};
+
+function renderDetail() {
+  const s = allSeries.find(x => x.id === openSeriesId);
+  if (!s) return;
+  $("sdName").textContent = s.name;
+  $("sdMeta").textContent = `${s.genre} · ${s.episodes.length} bölüm · ~${s.episodeSeconds || 90} sn`;
+  const done = s.episodes.filter(e => e.file).length;
+  $("sdCount").textContent = `${done}/${s.episodes.length}`;
+  // karakter kartları
+  if (s.characters && s.characters.length) {
+    $("sdWorldPanel").style.display = "block";
+    $("sdChars").innerHTML = s.characters.map(c => `
+      <div style="background:#1c1c1c;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:8px">
+        <b style="font-size:13.5px">${c.name}</b> <span style="color:var(--muted);font-size:12px">— ${c.role || ""}</span>
+        <p style="font-size:12px;color:var(--muted);margin-top:5px;line-height:1.5">${c.appearance_en || ""}</p>
+      </div>`).join("") +
+      (s.world_card_en ? `<div style="background:#1c1c1c;border:1px solid var(--line);border-radius:10px;padding:12px 14px"><b style="font-size:13px">Mekân ve atmosfer</b><p style="font-size:12px;color:var(--muted);margin-top:5px;line-height:1.5">${s.world_card_en}</p></div>` : "");
+  }
+  // bölümler
+  $("sdEpisodes").innerHTML = s.episodes.map(e => `
+    <div class="epcard">
+      <div class="epnum">${e.number}</div>
+      <div style="flex:1">
+        <b>${e.title || "Bölüm " + e.number}</b>
+        <p>${e.summary || e.synopsis || ""}</p>
+        ${e.file ? `<video class="video-inline" controls preload="metadata" src="/media/${encodeURIComponent(e.file)}"></video>` : ""}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-self:center">
+        ${e.file
+          ? `<span class="status">Hazır</span>`
+          : `<button class="btn-primary" style="padding:6px 12px;font-size:12px" onclick="produceEp('${s.id}',${e.number},this)">Üret</button>`}
+      </div>
+    </div>`).join("");
+}
+
+window.produceEp = async (seriesId, number, btn) => {
+  btn.disabled = true; btn.textContent = "Üretiliyor…";
+  note($("sdProgress"), `Bölüm ${number} üretiliyor — senaryo, seslendirme ve kurgu birkaç dakika sürer…`);
+  try {
+    const { jobId } = await api("/api/episode/produce", "POST", { seriesId, number });
+    const result = await pollJob(jobId, j => { topProgress(j.pct); note($("sdProgress"), `Bölüm ${number}: ` + j.stage + "… %" + j.pct); });
+    topProgress(100);
+    note($("sdProgress"), `✔ "${result.title}" hazır — ${Math.round(result.duration)} sn, ${result.scenes} sahne.`);
+    await refreshSeries();
+    renderDetail();
+  } catch (e) {
+    note($("sdProgress"), "Hata: " + e.message, true);
+    topProgress(100);
+    btn.disabled = false; btn.textContent = "Üret";
+  }
+};
 
 async function createPlan() {
   const btn = $("planBtn");
   btn.disabled = true;
-  note($("epProgress"), "Evren ve karakter kartı yazılıyor — 20-40 saniye sürebilir…");
+  note($("planProgress"), "Evren ve karakter kartı yazılıyor — 30-60 saniye sürebilir…");
   topProgress(20);
   try {
-    const genreMap = { "Korku ve Gerilim": "Korku ve Gerilim", "Gizem": "Gizem", "Bilim Kurgu": "Bilim Kurgu", "Karanlık Fantastik": "Karanlık Fantastik" };
-    const genre = genreMap[selectedCardName("genreStrip")] || "Korku ve Gerilim";
+    const genre = selectedCardName("genreStrip") || "Korku ve Gerilim";
     const { jobId } = await api("/api/series/plan", "POST", {
       genre,
       episodeCount: selVal($("epCountSel")) || 10,
       episodeSeconds: selVal($("epDurSel")) || 90,
       idea: $("ideaInput").value.trim(),
     });
-    const series = await pollJob(jobId, j => { topProgress(j.pct); note($("epProgress"), j.stage + "…"); });
-    renderSeries(series);
+    const series = await pollJob(jobId, j => { topProgress(j.pct); note($("planProgress"), j.stage + "…"); });
     topProgress(100);
-    note($("epProgress"), `✔ "${series.name}" planlandı — ${series.episodes.length} bölüm. Karakterler tüm seride sabit. Onaylayıp üretimi başlatabilirsin.`);
+    note($("planProgress"), `✔ "${series.name}" hazır — hikâye sayfasına yönlendiriliyorsun.`);
+    await refreshSeries();
+    openSeries(series.id);
   } catch (e) {
-    note($("epProgress"), "Hata: " + e.message, true);
+    note($("planProgress"), "Hata: " + e.message, true);
     topProgress(100);
   }
   btn.disabled = false;
 }
 
-async function produceNext(number) {
-  note($("epProgress"), "Bölüm üretimi başladı…");
-  try {
-    await api("/api/series/approve", "POST");
-    const { jobId } = await api("/api/episode/produce", "POST", number ? { number } : {});
-    const result = await pollJob(jobId, j => { topProgress(j.pct); note($("epProgress"), j.stage + "… %" + j.pct); note($("studioProgress"), j.stage + "… %" + j.pct); });
-    topProgress(100);
-    note($("epProgress"), `✔ "${result.title}" hazır — ${Math.round(result.duration)} sn, ${result.scenes} sahne.`);
-    // yönlendirme adresi metni
-const ru = $("redirectUriText");
-if (ru) ru.textContent = location.origin + "/api/youtube/callback";
+async function refreshSeries() {
+  try { allSeries = await api("/api/series/list"); } catch { allSeries = []; }
+  renderSeriesGrid();
+}
 
-loadState();
+// eski tekli produce (stüdyo hızlı üretim) — aktif seri üzerinden
+async function produceNext() {
+  note($("studioProgress"), "Sıradaki bölüm üretiliyor…");
+  try {
+    const { jobId } = await api("/api/episode/produce", "POST", {});
+    const result = await pollJob(jobId, j => { topProgress(j.pct); note($("studioProgress"), j.stage + "… %" + j.pct); });
+    topProgress(100);
+    note($("studioProgress"), `✔ "${result.title}" hazır.`);
+    loadState();
   } catch (e) {
-    note($("epProgress"), "Hata: " + e.message, true);
     note($("studioProgress"), "Hata: " + e.message, true);
     topProgress(100);
   }
@@ -231,7 +296,7 @@ async function loadState() {
     const st = await api("/api/state");
     
     renderHistory(st.history);
-    if (st.series) renderSeries(st.series);
+    refreshSeries();
     refreshYoutube();
     // stüdyo KPI
     const kpis = document.querySelectorAll("#studioPage .kpi b");
@@ -244,8 +309,9 @@ async function loadState() {
 }
 
 $("planBtn")?.addEventListener("click", createPlan);
-$("approveBtn")?.addEventListener("click", () => produceNext());
-$("regenBtn")?.addEventListener("click", createPlan);
+$("backToSeries")?.addEventListener("click", () => { $("seriesDetail").style.display = "none"; $("seriesHome").style.display = "block"; refreshSeries(); });
+
+
 $("produceBtn")?.addEventListener("click", () => produceNext());
 $("saveKeysBtn")?.addEventListener("click", saveKeys);
 $("saveYtConfigBtn")?.addEventListener("click", saveYtConfig);
