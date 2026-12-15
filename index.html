@@ -170,7 +170,7 @@ input[type=text]:focus{outline:none;border-color:var(--accent)}
       <div class="strip" id="toneStrip"></div>
 
       <div class="cardlabel">Özel konu (isteğe bağlı)</div>
-      <input type="text" placeholder="ör. Mısır piramitleri — boş bırakırsan yapay zekâ seçer">
+      <input type="text" id="topicInput" placeholder="ör. Mısır piramitleri — boş bırakırsan yapay zekâ seçer">
     </div>
 
     <div class="grid2">
@@ -182,7 +182,7 @@ input[type=text]:focus{outline:none;border-color:var(--accent)}
         <div class="cardlabel">Dil</div>
         <select class="fselect"><option selected>Türkçe</option><option>English</option></select>
         <div class="cardlabel">Video süresi</div>
-        <select class="fselect"><option>30 saniye</option><option selected>45 saniye</option><option>60 saniye</option></select>
+        <select class="fselect" id="singleDurSel"><option value="30">30 saniye</option><option value="45" selected>45 saniye</option><option value="60">60 saniye</option></select>
         <div class="cardlabel">Konuşma hızı</div>
         <select class="fselect"><option selected>Normal</option><option>Biraz hızlı</option><option>Hızlı</option></select>
       </div>
@@ -197,6 +197,11 @@ input[type=text]:focus{outline:none;border-color:var(--accent)}
         <select class="fselect"><option selected>Modern</option><option>Güçlü</option><option>Sinematik</option><option>Temiz</option></select>
         <div class="capprev" id="capPrev"><span class="sun"></span><span class="mnt"></span><span class="tag">ÖNİZLEME</span><b id="capPrevText">MagicStory</b></div>
       </div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <div class="row"><div><h2 style="font-size:15px">Üretim</h2><p class="sub" style="margin-top:2px">Seçimlerinle tek video üretilir — birkaç dakika sürer.</p></div>
+      <button class="btn-primary" id="singleProduceBtn"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.8v14.4L19 12z"/></svg> Videoyu üret</button></div>
+      <div id="singleProgress" class="progress-note"></div>
     </div>
   </div>
 
@@ -258,14 +263,14 @@ input[type=text]:focus{outline:none;border-color:var(--accent)}
 
 <section class="page app-page active" id="studioPage">
  <h1>Stüdyo</h1><p class="sub">Üretimi başlat, bugünkü planı izle ve son videonu yönet.</p>
- <div class="hero"><div><span class="status">HAZIR</span><h2 style="margin-top:10px">Bugünkü üretim planı</h2><p>Otomatik mod kapalı. Başlatınca günde 2 video hazırlanır.</p><div class="actions"><button class="btn-primary" onclick="startAuto(this)">▶ Otomatiği başlat</button><button class="btn-secondary" onclick="showPage('contentPage')">Ayarları düzenle</button></div></div><div style="font-size:44px;font-weight:700;color:var(--accent)">0/2</div></div>
+ <div class="hero"><div><span class="status">HAZIR</span><h2 style="margin-top:10px">Bugünkü üretim planı</h2><p>Otomatik mod kapalı. Başlatınca günde 2 video hazırlanır.</p><div class="actions"><button class="btn-primary" id="autoBtn">▶ Otomatiği başlat</button><button class="btn-secondary" onclick="showPage('contentPage')">Ayarları düzenle</button></div></div><div style="font-size:44px;font-weight:700;color:var(--accent)">0/2</div></div>
  <div class="kpi-grid"><div class="kpi"><span>Bugün üretilen</span><b>0</b></div><div class="kpi"><span>Toplam video</span><b>12</b></div><div class="kpi"><span>Sıradaki üretim</span><b style="font-size:17px">19:30</b></div></div>
  <div class="grid2"><div class="panel"><div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.8v14.4L19 12z"/></svg></div><div><h2>Hızlı üretim</h2><p>YouTube bağlantısı olmadan önizleme oluşturabilirsin.</p></div></div><div class="actions"><button class="btn-primary" id="produceBtn">Bölüm üret</button><div id="studioProgress" class="progress-note"></div><button class="btn-secondary">Üret ve yükle</button></div></div><div class="panel"><div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.6" cy="10" r="1.4"/><path d="M21 15.5l-4.5-4.5L8 19"/></svg></div><div><h2>Son video</h2><p>Kedi Mırıltısı Neden İyileştirir?</p></div></div><div class="actions"><button class="btn-primary">YouTube'a yükle</button><button class="btn-secondary">Düzelt</button><button class="btn-secondary">Tekrar dene</button></div></div></div>
 </section>
 <section class="page app-page" id="schedulePage">
  <h1>Zamanlama</h1><p class="sub">Otomatik üretim sıklığını ve yayın saatlerini ayarla.</p>
- <div class="grid2" style="margin-top:18px"><div class="panel"><div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 1.8"/></svg></div><div><h2>Günlük plan</h2><p>Kaç video hazırlanacağını seç.</p></div></div><div class="cardlabel">Günlük video sayısı</div><select class="fselect"><option selected>1 video</option><option>2 video</option><option>3 video</option></select><div class="cardlabel">Günler</div><select class="fselect"><option selected>Her gün</option><option>Hafta içi</option><option>Özel</option></select></div><div class="panel"><div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 1.8"/></svg></div><div><h2>Yayın saatleri</h2><p>Her slot ayrı düzenlenir.</p></div></div><div class="slot-grid"><div class="slot"><span class="status">1. SLOT</span><div class="time">12:30</div><p>Öğle yayını</p><button class="btn-secondary" style="margin-top:10px">Düzenle</button></div><div class="slot"><span class="status">2. SLOT</span><div class="time">19:30</div><p>Akşam yayını</p><button class="btn-secondary" style="margin-top:10px">Düzenle</button></div></div></div></div>
- <button class="btn-primary" onclick="saved(this)">Kaydet</button>
+ <div class="grid2" style="margin-top:18px"><div class="panel"><div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 1.8"/></svg></div><div><h2>Günlük plan</h2><p>Kaç video hazırlanacağını seç.</p></div></div><div class="cardlabel">Günlük video sayısı</div><select class="fselect"><option selected>1 video</option><option>2 video</option><option>3 video</option></select><div class="cardlabel">Günler</div><select class="fselect"><option selected>Her gün</option><option>Hafta içi</option><option>Özel</option></select></div><div class="panel"><div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 1.8"/></svg></div><div><h2>Yayın saatleri</h2><p>Her slot ayrı düzenlenir.</p></div></div><div class="slot-grid"><div class="slot"><span class="status">1. SLOT</span><input type="text" id="slot1" value="12:30" style="width:80px;font-size:18px;font-weight:650;background:transparent;border:none;border-bottom:1px solid var(--line);color:var(--text);padding:2px 0"><p>Öğle yayını</p></div><div class="slot"><span class="status">2. SLOT</span><input type="text" id="slot2" value="19:30" style="width:80px;font-size:18px;font-weight:650;background:transparent;border:none;border-bottom:1px solid var(--line);color:var(--text);padding:2px 0"><p>Akşam yayını</p></div></div></div></div>
+ <button class="btn-primary" id="schedSaveBtn">Kaydet</button> <span id="schedStatus" style="font-size:12.5px;color:var(--muted)"></span>
 </section>
 <section class="page app-page" id="youtubePage">
  <h1>YouTube</h1><p class="sub">Kanal bağlantısını ve yükleme varsayılanlarını yönet.</p>

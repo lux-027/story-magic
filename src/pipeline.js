@@ -14,7 +14,12 @@ async function produceEpisode({ keys, series, episode, settings, job }) {
   fs.mkdirSync(dir, { recursive: true });
 
   log("Sahne senaryosu yazılıyor", 5);
-  const ep = await createEpisodeScenes(keys.gemini, series, episode, settings.extraInstruction, settings.language);
+  let ep;
+  if (settings.singleScenes) {
+    ep = settings.singleScenes;
+  } else {
+    ep = await createEpisodeScenes(keys.gemini, series, episode, settings.extraInstruction, settings.language);
+  }
   fs.writeFileSync(path.join(dir, "episode.json"), JSON.stringify(ep, null, 2));
   job.episodeMeta = ep;
 

@@ -145,4 +145,38 @@ ${instruction}`;
   return ep;
 }
 
-module.exports = { generateJson, createWorldBible, createEpisodeScenes };
+
+// Tekli video: kategori/ton bazlı kısa bilgi videosu sahne listesi
+async function createSingleScenes(key, { category, tone, seconds, idea, language }) {
+  const lang = language === "en" ? "English" : "Turkish (Türkçe)";
+  const words = Math.round(seconds * 2.3);
+  const prompt = `You are a viral YouTube Shorts writer-director.
+Create ONE standalone vertical short video script.
+Category: ${category}
+Tone: ${tone}
+Language of narration: ${lang}
+${idea ? "Topic required: " + idea : "Pick a fascinating little-known fact yourself."}
+
+Rules:
+- Total narration at least ${words} words (about ${seconds} seconds of speech), in ${Math.max(4, Math.round(seconds / 12))}-${Math.max(6, Math.round(seconds / 9))} scenes.
+- First sentence is a strong hook. End with a curiosity-provoking payoff.
+- Facts must be TRUE and verifiable; no invented claims.
+- Each scene object MUST have ALL fields:
+  * "scene_id": number, "duration": seconds (number)
+  * "narration_or_dialogue": spoken text in ${lang}
+  * "voice_emotion": one of panicked, breathless, tense, whispered, calm, sorrowful, urgent, awed
+  * "character_actions_and_expressions": visual action description in ENGLISH
+  * "visual_prompt": rich ENGLISH cinematic image prompt matching the scene subject
+  * "stock_query": 2-3 simple ENGLISH words for stock footage search
+  * "sfx_prompt": ambient sound description in ENGLISH
+- "title": max 65 chars compelling. "description": short + question + #shorts. "tags": 10-15 phrases.
+Return ONLY JSON:
+{"title":"","description":"","tags":[""],"scenes":[{"scene_id":1,"duration":8,"narration_or_dialogue":"","voice_emotion":"curious","character_actions_and_expressions":"","visual_prompt":"","stock_query":"","sfx_prompt":""}]}`;
+  const ep = await generateJson(key, prompt);
+  ep.scenes = (ep.scenes || []).filter(sc => sc.narration_or_dialogue);
+  if (ep.scenes.length < 2) throw new Error("Sahne listesi eksik geldi");
+  if (!ep.description.includes("#shorts")) ep.description += "\n\n#shorts";
+  return ep;
+}
+
+module.exports = { generateJson, createWorldBible, createEpisodeScenes, createSingleScenes };

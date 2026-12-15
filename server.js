@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const yt = require("./src/youtube");
-const { createWorldBible } = require("./src/gemini");
+const { createWorldBible, createSingleScenes } = require("./src/gemini");
 const { produceEpisode, OUT_ROOT } = require("./src/pipeline");
 
 const PORT = process.env.PORT || 5173;
@@ -97,6 +97,16 @@ async function api(req, res, url) {
     const k = keys();
     for (const f of ["gemini", "pixabay", "pexels"]) if (b[f]) k[f] = b[f].trim();
     writeJson(KEYS_FILE, k);
+    return send(res, 200, { ok: true });
+  }
+
+  if (p === "/api/schedule" && req.method === "GET") {
+    return send(res, 200, loadSched());
+  }
+
+  if (p === "/api/schedule" && req.method === "POST") {
+    const b = await body(req);
+    writeJson(SCHED_FILE, { ...loadSched(), ...b });
     return send(res, 200, { ok: true });
   }
 
@@ -235,6 +245,33 @@ async function api(req, res, url) {
     return send(res, 200, { jobId: j.id });
   }
 
+  if (p === "/api/single/produce" && req.method === "POST") {
+    const b = await body(req);
+    const k = keys();
+    if (!k.gemini) return send(res, 400, { error: "Gemini API anahtarı eksik." });
+    if (!k.pixabay && !k.pexels) return send(res, 400, { error: "Pixabay veya Pexels anahtarı gerekli." });
+    const j = makeJob();
+    const settings = { language: "tr", captions: true, ...readJson(SETTINGS_FILE, {}) };
+    (async () => {
+      try {
+        j.progress("Senaryo yazılıyor", 5);
+        const scenes = await createSingleScenes(k.gemini, {
+          category: b.category || "İlginç Bilgiler", tone: b.tone || "Otomatik",
+          seconds: b.seconds || 45, idea: b.idea || "", language: settings.language,
+        });
+        const series = { id: "single-" + j.id, name: scenes.title.replace(/[^\wçğıöşüÇĞİÖŞÜ -]/g, "").slice(0, 30) || "Tekli Video", genre: b.category, episodes: [{ number: 1 }] };
+        settings.singleScenes = scenes;
+        const result = await produceEpisode({ keys: k, series, episode: series.episodes[0], settings, job: j });
+        const hist = readJson(HISTORY_FILE, []);
+        hist.unshift({ ...result, series: "Tekli video", episode: 0, date: new Date().toISOString(), uploaded: false });
+        writeJson(HISTORY_FILE, hist.slice(0, 60));
+        j.result = result;
+      } catch (e) { j.error = e.message; }
+      finishJob(j);
+    })();
+    return send(res, 200, { jobId: j.id });
+  }
+
   if (p === "/api/episode/upload" && req.method === "POST") {
     const b = await body(req);
     const hist = readJson(HISTORY_FILE, []);
@@ -277,6 +314,39 @@ async function api(req, res, url) {
 
   return send(res, 404, { error: "endpoint yok: " + p });
 }
+
+
+// ---------- Otomatik zamanlayıcı ----------
+const SCHED_FILE = path.join(DATA, "schedule.json");
+function loadSched() { return readJson(SCHED_FILE, { enabled: false, times: ["12:30", "19:30"] }); }
+const schedRan = new Set();
+setInterval(async () => {
+  const sc = loadSched();
+  if (!sc.enabled) return;
+  const now = new Date();
+  const hhmm = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  const stamp = now.toDateString() + " " + hhmm;
+  if (!sc.times.includes(hhmm) || schedRan.has(stamp)) return;
+  schedRan.add(stamp);
+  const s = activeSeries();
+  if (!s || !s.approved) return;
+  const ep = s.episodes.find(e => !e.file);
+  if (!ep) return;
+  const k = keys();
+  if (!k.gemini || (!k.pixabay && !k.pexels)) return;
+  const j = makeJob();
+  try {
+    const result = await produceEpisode({ keys: k, series: s, episode: ep, settings: { language: "tr", captions: true, ...readJson(SETTINGS_FILE, {}) }, job: j });
+    ep.file = result.fileName; ep.title = result.title; ep.status = "Üretildi";
+    ep.producedAt = new Date().toISOString();
+    saveSeries(s);
+    const hist = readJson(HISTORY_FILE, []);
+    hist.unshift({ ...result, series: s.name, episode: ep.number, date: new Date().toISOString(), uploaded: false });
+    writeJson(HISTORY_FILE, hist.slice(0, 60));
+    j.result = result;
+  } catch (e) { j.error = e.message; }
+  finishJob(j);
+}, 30000);
 
 function proto(req) {
   return req.headers["x-forwarded-proto"] || "http";

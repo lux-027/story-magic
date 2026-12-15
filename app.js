@@ -164,7 +164,55 @@ async function produceNext() {
     const result = await pollJob(jobId, j => { topProgress(j.pct); note($("studioProgress"), j.stage + "… %" + j.pct); });
     topProgress(100);
     note($("studioProgress"), `✔ "${result.title}" hazır.`);
+    // ---------- Tekli video üretimi ----------
+$("singleProduceBtn")?.addEventListener("click", async () => {
+  const btn = $("singleProduceBtn");
+  btn.disabled = true;
+  note($("singleProgress"), "Senaryo yazılıyor, ardından klip ve seslendirme üretilecek…");
+  try {
+    const { jobId } = await api("/api/single/produce", "POST", {
+      category: selectedCardName("catStrip") || "İlginç Bilgiler",
+      tone: selectedCardName("toneStrip") || "Otomatik",
+      seconds: selVal($("singleDurSel")) || 45,
+      idea: $("topicInput").value.trim(),
+    });
+    const result = await pollJob(jobId, j => { topProgress(j.pct); note($("singleProgress"), j.stage + "… %" + j.pct); });
+    topProgress(100);
+    note($("singleProgress"), `✔ "${result.title}" hazır — Geçmiş sayfasında izleyebilir veya YouTube'a yükleyebilirsin.`);
     loadState();
+  } catch (e) {
+    note($("singleProgress"), "Hata: " + e.message, true);
+    topProgress(100);
+  }
+  btn.disabled = false;
+});
+
+// ---------- Zamanlama ----------
+async function loadSched() {
+  try {
+    const sc = await api("/api/schedule");
+    if ($("slot1") && sc.times) { $("slot1").value = sc.times[0] || "12:30"; $("slot2").value = sc.times[1] || "19:30"; }
+    updateAutoBtn(sc.enabled);
+  } catch {}
+}
+function updateAutoBtn(enabled) {
+  const b = $("autoBtn");
+  if (b) b.textContent = enabled ? "■ Otomatiği durdur" : "▶ Otomatiği başlat";
+}
+$("schedSaveBtn")?.addEventListener("click", async () => {
+  const times = [$("slot1").value.trim(), $("slot2").value.trim()].filter(t => /^\d{1,2}:\d{2}$/.test(t));
+  await api("/api/schedule", "POST", { times });
+  $("schedStatus").textContent = "✓ Kaydedildi";
+  setTimeout(() => $("schedStatus").textContent = "", 2000);
+});
+$("autoBtn")?.addEventListener("click", async () => {
+  const sc = await api("/api/schedule");
+  await api("/api/schedule", "POST", { enabled: !sc.enabled });
+  updateAutoBtn(!sc.enabled);
+});
+
+loadSched();
+loadState();
   } catch (e) {
     note($("studioProgress"), "Hata: " + e.message, true);
     topProgress(100);

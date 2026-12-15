@@ -31,18 +31,40 @@ async function normalizeClip(input, output, needSeconds) {
     "-y", "-stream_loop", "-1", "-i", input,
     "-t", needSeconds.toFixed(3),
     "-vf", `setpts=PTS/${speed.toFixed(4)},scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920,fps=30,eq=saturation=1.06:contrast=1.03`,
-    "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", output,
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", output,
   ];
   await run(args);
   return output;
 }
 
 // Ses + video birleştir, altyazıları yak, bölüm sonu oluştur
+async function hasAudio(file) {
+  const ffprobe = ffmpeg.replace(/ffmpeg(\.exe)?$/i, m => m.replace(/ffmpeg/i, "ffprobe"));
+  return new Promise(resolve => {
+    execFile(ffprobe, ["-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type", "-of", "csv=p=0", file], (err, stdout) => {
+      resolve(!err && (stdout || "").trim().length > 0);
+    });
+  });
+}
+
 async function muxScene(video, audio, output, seconds) {
+  if (!(await hasAudio(video))) {
+    await run([
+      "-y", "-i", video, "-i", audio,
+      "-t", seconds.toFixed(3),
+      "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", output,
+    ]);
+    return output;
+  }
+  // video kanalından ortam sesi (varsa) çok düşük seviyede, konuşma önde
   await run([
     "-y", "-i", video, "-i", audio,
     "-t", seconds.toFixed(3),
-    "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", output,
+    "-filter_complex",
+    "[0:a]volume=0.14,afade=t=in:st=0:d=0.4,afade=t=out:st=" + Math.max(0, seconds - 0.6).toFixed(2) + ":d=0.6[amb];" +
+    "[1:a]volume=1.0[voice];[amb][voice]amix=inputs=2:duration=first:dropout_transition=0[aout]",
+    "-map", "0:v", "-map", "[aout]",
+    "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", output,
   ]);
   return output;
 }
@@ -102,4 +124,4 @@ async function burnSubtitles(input, assContent, output) {
   return output;
 }
 
-module.exports = { run, probeDuration, normalizeClip, muxScene, concatScenes, buildAss, burnSubtitles };
+module.exports = { run, probeDuration, normalizeClip, muxScene, concatScenes, buildAss, burnSubtitles, hasAudio };
