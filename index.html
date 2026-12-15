@@ -471,7 +471,28 @@ a{color:var(--accent)}
     </div>
     <div class="pbar"><div id="prodBar" style="width:0%"></div></div>
     <div class="psteps" id="prodSteps"></div>
+    <div style="display:flex;gap:10px;margin-top:22px;justify-content:flex-end">
+      <button class="btn-secondary" id="prodMinimize">Arka plana al</button>
+      <button class="btn-secondary btn-danger" id="prodCancel">İptal et</button>
+    </div>
   </div>
+</div>
+
+<!-- Köşe mini üretim rozeti -->
+<div id="prodChip" style="position:fixed;bottom:84px;left:22px;z-index:55;display:none;align-items:center;gap:12px;
+  background:#22242a;border:1px solid var(--line-hover);border-radius:14px;padding:11px 16px;cursor:pointer;
+  box-shadow:0 10px 30px rgba(0,0,0,.5)" onclick="prodMaximize()">
+  <svg width="30" height="30" viewBox="0 0 64 64" style="flex-shrink:0">
+    <circle cx="32" cy="32" r="27" fill="none" stroke="#2a2d33" stroke-width="7"/>
+    <circle id="chipRing" cx="32" cy="32" r="27" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round"
+      stroke-dasharray="169.6" stroke-dashoffset="169.6" transform="rotate(-90 32 32)"/>
+  </svg>
+  <div>
+    <b style="font-size:12.5px;display:block" id="chipTitle">Üretiliyor…</b>
+    <span style="font-size:11px;color:var(--muted)" id="chipPct">%0</span>
+  </div>
+  <button id="chipCancel" title="İptal" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:4px;margin-left:4px"
+    onclick="event.stopPropagation();prodCancelNow()">✕</button>
 </div>
 
 <div id="toasts"></div>

@@ -29,6 +29,7 @@ async function produceEpisode({ keys, series, episode, settings, job }) {
   let offset = 0;
 
   for (let i = 0; i < ep.scenes.length; i++) {
+    if (job.isCancelled && job.isCancelled()) throw new Error("İptal edildi");
     const sc = ep.scenes[i];
     const base = `scene${sc.scene_id || i + 1}`;
     log(`Sahne ${i + 1}/${ep.scenes.length}: seslendirme`, 10 + Math.round((i / ep.scenes.length) * 60));
@@ -63,6 +64,7 @@ async function produceEpisode({ keys, series, episode, settings, job }) {
     offset += dur;
   }
 
+  if (job.isCancelled && job.isCancelled()) throw new Error("İptal edildi");
   log("Sahneler birleştiriliyor", 78);
   const joined = path.join(dir, "joined.mp4");
   await fx.concatScenes(sceneFiles, joined);

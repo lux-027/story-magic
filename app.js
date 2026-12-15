@@ -41,10 +41,25 @@ function stageToStep(stage) {
 }
 
 let prodTarget = 0, prodShown = 0, prodTimer = null, prodStartTime = 0, prodStageText = "";
+let activeJobId = null, prodMinimized = false, prodTitleText = "";
+const PRODUCE_BTNS = ["singleProduceBtn", "singleStudioBtn", "produceBtn", "planBtn"];
+
+function lockProduceButtons(lock) {
+  for (const id of PRODUCE_BTNS) {
+    const b = $(id);
+    if (b) b.disabled = lock;
+  }
+  document.querySelectorAll("#sdEpisodes .btn-primary").forEach(b => b.disabled = lock);
+}
 
 function prodShow(title) {
-  $("prodTitle").textContent = title || "Video üretiliyor";
+  prodTitleText = title || "Video üretiliyor";
+  $("prodTitle").textContent = prodTitleText;
+  $("chipTitle").textContent = prodTitleText;
   $("prodOverlay").classList.add("show");
+  $("prodChip").style.display = "none";
+  prodMinimized = false;
+  lockProduceButtons(true);
   prodTarget = 0; prodShown = 0; prodStartTime = Date.now();
   prodUpdate(0, "Hazırlanıyor");
   clearInterval(prodTimer);
@@ -66,6 +81,9 @@ function paintProd() {
   $("prodPct").textContent = Math.round(pct);
   $("prodStage").textContent = prodStageText + " · " + fmtElapsed();
   $("prodBar").style.width = pct + "%";
+  const chipC = 169.6;
+  $("chipRing").style.strokeDashoffset = chipC - (chipC * pct / 100);
+  $("chipPct").textContent = "%" + Math.round(pct) + " · " + prodStageText;
 }
 function stageDetail(stage) {
   const s = stage || "";
@@ -93,17 +111,45 @@ function prodUpdate(pct, stage) {
 }
 function prodHide() {
   prodTarget = 100;
-  setTimeout(() => { clearInterval(prodTimer); $("prodOverlay").classList.remove("show"); }, 900);
+  activeJobId = null;
+  setTimeout(() => {
+    clearInterval(prodTimer);
+    $("prodOverlay").classList.remove("show");
+    $("prodChip").style.display = "none";
+    lockProduceButtons(false);
+  }, 900);
 }
 
+// minimize / maximize / cancel
+window.prodMaximize = () => {
+  prodMinimized = false;
+  $("prodChip").style.display = "none";
+  $("prodOverlay").classList.add("show");
+};
+$("prodMinimize")?.addEventListener("click", () => {
+  prodMinimized = true;
+  $("prodOverlay").classList.remove("show");
+  $("prodChip").style.display = "flex";
+});
+window.prodCancelNow = async () => {
+  if (!activeJobId) return;
+  if (!confirm("Üretim iptal edilsin mi? Şu ana kadarki işlem silinir.")) return;
+  try { await api("/api/jobs/cancel", "POST", { jobId: activeJobId }); } catch {}
+};
+$("prodCancel")?.addEventListener("click", window.prodCancelNow);
+
 async function pollJob(jobId, title) {
+  activeJobId = jobId;
   for (;;) {
     await new Promise(r => setTimeout(r, 1500));
     const j = await api("/api/jobs/" + jobId);
     prodUpdate(j.pct || 0, j.stage);
     topProgress(j.pct || 0);
     if (j.done) {
-      if (j.error) throw new Error(j.error);
+      if (j.error) {
+        if (j.error === "İptal edildi") { toast("Üretim iptal edildi."); const err = new Error("İptal edildi"); err.cancelled = true; throw err; }
+        throw new Error(j.error);
+      }
       prodUpdate(100, "Video hazır");
       return j.result;
     }
@@ -253,7 +299,7 @@ $("singleProduceBtn")?.addEventListener("click", async () => {
     toast(`"${result.title}" hazır — Geçmiş sayfasında izleyebilirsin.`);
     loadState();
   } catch (e) {
-    toast("Üretim hatası: " + e.message, "err");
+    if (!e.cancelled) toast("Üretim hatası: " + e.message, "err");
   }
   prodHide();
   btn.disabled = false;
@@ -336,7 +382,7 @@ window.produceEp = async (seriesId, number, btn) => {
     await refreshSeries();
     renderDetail();
   } catch (e) {
-    toast("Üretim hatası: " + e.message, "err");
+    if (!e.cancelled) toast("Üretim hatası: " + e.message, "err");
     btn.disabled = false;
     btn.textContent = "Üret";
   }
@@ -360,7 +406,7 @@ async function createPlan() {
     await refreshSeries();
     openSeries(series.id);
   } catch (e) {
-    toast("Plan hatası: " + e.message, "err");
+    if (!e.cancelled) toast("Plan hatası: " + e.message, "err");
   }
   prodHide();
   btn.disabled = false;
@@ -391,7 +437,7 @@ $("produceBtn")?.addEventListener("click", async () => {
     toast(`"${result.title}" hazır.`);
     loadState();
   } catch (e) {
-    toast("Üretim hatası: " + e.message, "err");
+    if (!e.cancelled) toast("Üretim hatası: " + e.message, "err");
   }
   prodHide();
   btn.disabled = false;
@@ -699,7 +745,7 @@ $("singleStudioBtn")?.addEventListener("click", async () => {
     toast(`"${result.title}" hazır — Geçmiş sayfasında izleyebilirsin.`);
     loadState();
   } catch (e) {
-    toast("Üretim hatası: " + e.message, "err");
+    if (!e.cancelled) toast("Üretim hatası: " + e.message, "err");
   }
   prodHide();
   btn.disabled = false;

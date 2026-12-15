@@ -41,6 +41,7 @@ function makeJob() {
   const j = {
     id, stage: "Başlatılıyor", pct: 0, done: false, error: null, result: null, startedAt: Date.now(),
     progress(stage, pct) { this.stage = stage; this.pct = pct; writeJob(this); },
+    isCancelled() { const cur = readJob(id); return !!(cur && cur.cancel); },
   };
   writeJob(j);
   return j;
@@ -107,6 +108,15 @@ async function api(req, res, url) {
   if (p === "/api/schedule" && req.method === "POST") {
     const b = await body(req);
     writeJson(SCHED_FILE, { ...loadSched(), ...b });
+    return send(res, 200, { ok: true });
+  }
+
+  if (p === "/api/jobs/cancel" && req.method === "POST") {
+    const b = await body(req);
+    const j = readJob(b.jobId);
+    if (!j) return send(res, 404, { error: "job yok" });
+    j.cancel = true;
+    writeJob(j);
     return send(res, 200, { ok: true });
   }
 
