@@ -503,6 +503,7 @@ async function loadSched() {
     if (sc.days) $("schedDays").value = sc.days;
     renderSlots(count, savedTimes);
     updateAutoUI(sc.enabled, sc.times);
+    setTimeout(() => setSchedDirty(false), 0);
   } catch {}
 }
 function updateAutoUI(enabled, times) {
@@ -534,6 +535,16 @@ function nextSlot(times) {
   const suffix = next !== undefined ? "bugün" : "yarın";
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")} ${suffix}`;
 }
+function setSchedDirty(dirty) {
+  const b = $("schedSaveBtn");
+  if (!b) return;
+  b.disabled = !dirty;
+  b.style.opacity = dirty ? "1" : ".45";
+}
+// herhangi bir zamanlama kontrolü değişince Kaydet aktifleşir
+document.getElementById("schedulePage")?.addEventListener("input", () => setSchedDirty(true));
+document.getElementById("schedulePage")?.addEventListener("change", () => setSchedDirty(true));
+
 $("schedSaveBtn")?.addEventListener("click", async () => {
   const times = readSlotInputs();
   await api("/api/schedule", "POST", {
@@ -541,6 +552,7 @@ $("schedSaveBtn")?.addEventListener("click", async () => {
     count: selVal($("schedCount")),
     days: $("schedDays").value,
   });
+  setSchedDirty(false);
   const fl = $("schedStatus");
   fl.style.opacity = "1";
   setTimeout(() => fl.style.opacity = "0", 2200);
