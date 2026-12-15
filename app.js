@@ -94,7 +94,11 @@ async function produceNext(number) {
     const result = await pollJob(jobId, j => { topProgress(j.pct); note($("epProgress"), j.stage + "… %" + j.pct); note($("studioProgress"), j.stage + "… %" + j.pct); });
     topProgress(100);
     note($("epProgress"), `✔ "${result.title}" hazır — ${Math.round(result.duration)} sn, ${result.scenes} sahne.`);
-    loadState();
+    // yönlendirme adresi metni
+const ru = $("redirectUriText");
+if (ru) ru.textContent = location.origin + "/api/youtube/callback";
+
+loadState();
   } catch (e) {
     note($("epProgress"), "Hata: " + e.message, true);
     note($("studioProgress"), "Hata: " + e.message, true);
@@ -171,7 +175,11 @@ window.uploadVideo = async fileName => {
     const r = await pollJob(jobId, j => topProgress(j.pct));
     topProgress(100);
     alert("Yüklendi: " + r.url);
-    loadState();
+    // yönlendirme adresi metni
+const ru = $("redirectUriText");
+if (ru) ru.textContent = location.origin + "/api/youtube/callback";
+
+loadState();
   } catch (e) { alert("Yükleme hatası: " + e.message); topProgress(100); }
 };
 
@@ -245,5 +253,9 @@ if (location.hash === "#youtube-connected") {
   alert("YouTube bağlantısı başarısız. İstemci bilgilerini ve yönlendirme adresini kontrol et.");
   history.replaceState(null, "", location.pathname);
 }
+
+// yönlendirme adresi metni
+const ru = $("redirectUriText");
+if (ru) ru.textContent = location.origin + "/api/youtube/callback";
 
 loadState();
