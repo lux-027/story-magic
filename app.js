@@ -495,6 +495,10 @@ function readSlotInputs() {
 }
 
 async function loadSched() {
+  if (schedDirty) {
+    try { const sc2 = await api("/api/schedule"); updateAutoUI(sc2.enabled, sc2.times); } catch {}
+    return;
+  }
   try {
     const sc = await api("/api/schedule");
     savedTimes = sc.times || savedTimes;
@@ -535,7 +539,9 @@ function nextSlot(times) {
   const suffix = next !== undefined ? "bugün" : "yarın";
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")} ${suffix}`;
 }
+let schedDirty = false;
 function setSchedDirty(dirty) {
+  schedDirty = dirty;
   const b = $("schedSaveBtn");
   if (!b) return;
   b.disabled = !dirty;
