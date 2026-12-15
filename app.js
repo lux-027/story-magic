@@ -114,8 +114,13 @@ async function refreshYoutube(connected) {
     $("ytStatus").textContent = "BAĞLI";
     $("ytStatus").classList.remove("off");
     $("ytTitle").textContent = ch.title;
-    $("ytText").textContent = "Kanal bağlı, otomatik yükleme kullanılabilir.";
+    $("ytText").textContent = "Kanal bağlı — otomatik yükleme aktif.";
     $("ytBtn").textContent = "Bağlantıyı kes";
+    const av = $("ytAvatar");
+    if (ch.thumbnail) { av.src = ch.thumbnail; av.style.display = "block"; }
+    const link = $("ytChannelLink");
+    if (ch.customUrl) { link.href = "https://youtube.com/" + ch.customUrl; link.style.display = "inline-block"; }
+    else if (ch.id) { link.href = "https://youtube.com/channel/" + ch.id; link.style.display = "inline-block"; }
     $("subs").textContent = Number(ch.subscribers).toLocaleString("tr");
     $("views").textContent = Number(ch.views).toLocaleString("tr");
     $("vids").textContent = ch.videos;
@@ -126,6 +131,8 @@ async function refreshYoutube(connected) {
     $("ytTitle").textContent = "YouTube kanalını bağla";
     $("ytText").textContent = "Önce aşağıya Google OAuth istemcini kaydet, sonra bağlan.";
     $("ytBtn").textContent = "YouTube'a bağlan";
+    const av2 = $("ytAvatar"); if (av2) av2.style.display = "none";
+    const lk = $("ytChannelLink"); if (lk) lk.style.display = "none";
     if (pill) pill.innerHTML = '<span class="dot"></span> YouTube bağlı değil';
   }
 }
