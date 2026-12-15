@@ -7,7 +7,10 @@ const CONFIG_FILE = path.join(DATA, "youtube-config.json");
 const SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"].join(" ");
 
 function config() {
-  try { return JSON.parse(fs.readFileSync(CONFIG_FILE, "utf8")); } catch { return null; }
+  try { return JSON.parse(fs.readFileSync(CONFIG_FILE, "utf8")); } catch {}
+  if (process.env.YT_CLIENT_ID && process.env.YT_CLIENT_SECRET)
+    return { clientId: process.env.YT_CLIENT_ID, clientSecret: process.env.YT_CLIENT_SECRET };
+  return null;
 }
 function saveConfig(clientId, clientSecret) {
   fs.mkdirSync(DATA, { recursive: true });

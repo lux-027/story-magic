@@ -140,7 +140,7 @@ async function ytConnectClick() {
     return;
   }
   if (!st.youtube.configured) {
-    alert("Önce aşağıdaki 'Google OAuth istemcisi' paneline Client ID ve Secret kaydet.\n\nconsole.cloud.google.com → APIs & Services → Credentials → Create OAuth client ID (Web application)\nYönlendirme URI: http://localhost:5173/api/youtube/callback");
+    alert("YouTube bağlantısı henüz yönetici tarafından ayarlanmadı.");
     return;
   }
   location.href = "/api/youtube/connect";
