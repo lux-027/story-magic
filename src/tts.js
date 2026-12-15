@@ -24,8 +24,15 @@ function escapeSsml(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-async function synthesize(text, voice, emotion, outPath) {
-  const em = EMOTIONS[emotion] || EMOTIONS.calm;
+function addRate(a, b) {
+  const pa = parseInt(a) || 0, pb = parseInt(b) || 0;
+  const t = pa + pb;
+  return (t >= 0 ? "+" : "") + t + "%";
+}
+
+async function synthesize(text, voice, emotion, outPath, rateAdjust) {
+  const em = { ...(EMOTIONS[emotion] || EMOTIONS.calm) };
+  if (rateAdjust) em.rate = addRate(em.rate, rateAdjust);
   const ssml =
     `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${voice.slice(0, 5)}">` +
     `<voice name="${voice}"><prosody pitch="${em.pitch}" rate="${em.rate}" volume="${em.volume}">${escapeSsml(text)}</prosody></voice></speak>`;

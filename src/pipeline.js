@@ -34,7 +34,7 @@ async function produceEpisode({ keys, series, episode, settings, job }) {
     log(`Sahne ${i + 1}/${ep.scenes.length}: seslendirme`, 10 + Math.round((i / ep.scenes.length) * 60));
 
     const audioPath = path.join(dir, base + ".mp3");
-    const { words } = await synthesize(sc.narration_or_dialogue, voice, sc.voice_emotion, audioPath);
+    const { words } = await synthesize(sc.narration_or_dialogue, voice, sc.voice_emotion, audioPath, settings.rate);
     const audioDur = (await fx.probeDuration(audioPath)) || sc.duration || 8;
     const dur = Math.max(2.5, audioDur);
     for (const w of words) allWords.push({ word: w.word, start: w.start + offset, end: w.end + offset });

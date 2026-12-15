@@ -284,7 +284,7 @@ async function api(req, res, url) {
         const id = await yt.uploadVideo({
           file: path.join(OUT_ROOT, item.fileName), title: item.title,
           description: item.description, tags: item.tags,
-          privacy: b.privacy || "private", madeForKids: b.madeForKids,
+          privacy: readJson(SETTINGS_FILE, {}).privacy || b.privacy || "private", madeForKids: b.madeForKids,
         });
         item.uploaded = true; item.youtubeId = id;
         writeJson(HISTORY_FILE, hist);
