@@ -315,10 +315,17 @@ let openSeriesId = null;
 function seriesCardEl(s) {
   const done = s.episodes.filter(e => e.file).length;
   const pct = Math.round(done / s.episodes.length * 100);
-  return `<div class="series-card" onclick="openSeries('${s.id}')">
-    <b style="font-size:14.5px;font-weight:650">${s.name}</b>
-    <p class="sub" style="margin-top:5px;font-size:12px">${s.genre} · ${done}/${s.episodes.length} bölüm üretildi</p>
-    <div class="bar"><div style="width:${pct}%"></div></div>
+  const cover = epCover(s);
+  return `<div class="series-card" style="padding:0;overflow:hidden" onclick="openSeries('${s.id}')">
+    <div style="position:relative;height:100px">
+      <img src="assets/${cover}.jpg" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.style.display='none'">
+      <div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(13,13,15,.95))"></div>
+      <b style="position:absolute;left:13px;bottom:9px;right:13px;font-size:13.5px;font-weight:650;text-shadow:0 1px 6px rgba(0,0,0,.8);line-height:1.3">${s.name}</b>
+    </div>
+    <div style="padding:11px 13px 13px">
+      <p class="sub" style="font-size:11.5px;margin-top:0">${s.genre} · ${done}/${s.episodes.length} bölüm üretildi</p>
+      <div class="bar" style="margin-top:8px"><div style="width:${pct}%"></div></div>
+    </div>
   </div>`;
 }
 function renderSeriesGrid() {
