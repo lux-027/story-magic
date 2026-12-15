@@ -361,15 +361,35 @@ $("produceBtn")?.addEventListener("click", async () => {
 });
 
 // ---------- Zamanlama ----------
+const SLOT_LABELS = ["Sabah yayını", "Öğle yayını", "Akşam yayını"];
+const SLOT_DEFAULTS = ["09:30", "12:30", "19:30"];
+let savedTimes = ["12:30", "19:30"];
+
+function renderSlots(count, times) {
+  const grid = $("slotGrid");
+  if (!grid) return;
+  grid.innerHTML = Array.from({ length: count }, (_, i) => `
+    <div class="slot"><span class="status">${i + 1}. SLOT</span><br>
+    <input type="text" class="slotInput" data-i="${i}" value="${times[i] || SLOT_DEFAULTS[i] || "19:30"}">
+    <p>${SLOT_LABELS[i] || "Yayın"}</p></div>`).join("");
+}
+
+$("schedCount")?.addEventListener("change", () => {
+  renderSlots(selVal($("schedCount")) || 1, readSlotInputs());
+});
+
+function readSlotInputs() {
+  return [...document.querySelectorAll(".slotInput")].map(el => el.value.trim()).filter(t => /^\d{1,2}:\d{2}$/.test(t));
+}
+
 async function loadSched() {
   try {
     const sc = await api("/api/schedule");
-    if (sc.times) {
-      $("slot1").value = sc.times[0] || "12:30";
-      $("slot2").value = sc.times[1] || "19:30";
-    }
-    if (sc.count) $("schedCount").value = String(sc.count);
+    savedTimes = sc.times || savedTimes;
+    const count = sc.count || savedTimes.length || 1;
+    $("schedCount").value = String(count);
     if (sc.days) $("schedDays").value = sc.days;
+    renderSlots(count, savedTimes);
     updateAutoUI(sc.enabled, sc.times);
   } catch {}
 }
@@ -403,7 +423,7 @@ function nextSlot(times) {
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")} ${suffix}`;
 }
 $("schedSaveBtn")?.addEventListener("click", async () => {
-  const times = [$("slot1").value.trim(), $("slot2").value.trim()].filter(t => /^\d{1,2}:\d{2}$/.test(t));
+  const times = readSlotInputs();
   await api("/api/schedule", "POST", {
     times,
     count: selVal($("schedCount")),

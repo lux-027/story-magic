@@ -398,10 +398,8 @@ a{color:var(--accent)}
     <div class="panel">
       <div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 1.8"/></svg></div>
       <div><h2>Yayın saatleri</h2><p>SS:DD formatında — her saatte sıradaki bölüm üretilir.</p></div></div>
-      <div class="slot-grid">
-        <div class="slot"><span class="status">1. SLOT</span><br><input type="text" id="slot1" value="12:30"><p>Öğle yayını</p></div>
-        <div class="slot"><span class="status">2. SLOT</span><br><input type="text" id="slot2" value="19:30"><p>Akşam yayını</p></div>
-      </div>
+      <div class="slot-grid" id="slotGrid"></div>
+      <p class="sub" style="margin-top:10px;font-size:12px">Slot sayısı günlük video sayısına göre otomatik ayarlanır.</p>
     </div>
   </div>
   <div style="display:flex;align-items:center">
