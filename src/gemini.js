@@ -215,7 +215,7 @@ async function generateCoverImage(key, series) {
 Title: "${series.name}"
 Genre: ${series.genre}
 Story concept: ${series.concept}
-Visual style (use verbatim): ${series.visual_style_en}
+${series.cover_prompt_en ? `Key poster scene (depict exactly): ${series.cover_prompt_en}\n` : ""}Visual style (use verbatim): ${series.visual_style_en}
 The image MUST capture this specific story's premise — like a real streaming-service poster.
 Dramatic lighting, film-poster composition, high detail, moody atmosphere.
 IMPORTANT: render the exact title "${series.name}" visibly IN the artwork — integrated naturally into the scene
@@ -254,4 +254,16 @@ Vertical 9:16 orientation.`;
   throw new Error("AI kapak üretilemedi: " + lastErr);
 }
 
-module.exports = { generateJson, createWorldBible, createEpisodeScenes, createSingleScenes, generateCoverImage, continueSeries };
+// Ücretsiz FLUX görüntü servisi — API anahtarı gerektirmez (Gemini yedeği)
+async function generateCoverPollinations(series, seed) {
+  const scene = series.cover_prompt_en || series.cover_query_en || (series.world_card_en || "").split(/\s+/).slice(0, 14).join(" ");
+  const prompt = `Cinematic vertical movie poster key art. Scene: ${scene}. Genre: ${series.genre}. Story: ${series.concept || ""}. Visual style: ${series.visual_style_en || "cinematic, moody"}. Dramatic lighting, film poster composition, high detail, atmospheric. NO text, NO letters, NO title, no logos, no watermark.`;
+  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=720&height=1280&seed=${seed ?? (Date.now() % 99999)}&nologo=true&model=flux`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(120000) });
+  if (!res.ok) throw new Error("pollinations HTTP " + res.status);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length < 10000) throw new Error("pollinations boş görsel döndü");
+  return { buf, ext: "jpg" };
+}
+
+module.exports = { generateJson, createWorldBible, createEpisodeScenes, createSingleScenes, generateCoverImage, generateCoverPollinations, continueSeries };

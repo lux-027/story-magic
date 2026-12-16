@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const yt = require("./src/youtube");
-const { createWorldBible, createSingleScenes, generateCoverImage, generateJson, continueSeries } = require("./src/gemini");
+const { createWorldBible, createSingleScenes, generateCoverImage, generateCoverPollinations, generateJson, continueSeries } = require("./src/gemini");
 const { produceEpisode, OUT_ROOT } = require("./src/pipeline");
 const { findCoverPhoto, download } = require("./src/stock");
 const { stampCoverTitle } = require("./src/videofx");
@@ -160,6 +160,17 @@ Return ONLY JSON: {"cover_query_en":""}`);
       if (r?.cover_query_en) s.cover_query_en = r.cover_query_en;
     } catch {}
   }
+  // 0b) Kapak için özel sahne tanımı — FLUX/Gemini görselini hikâyeye kilitler
+  if (!s.cover_prompt_en && k.gemini) {
+    try {
+      const r = await generateJson(k.gemini, `Describe ONE vivid cinematic movie-poster scene (max 40 English words) that captures this story's most striking visual — a specific object, place or moment, NOT a generic portrait.
+Title: "${s.name}" | Genre: ${s.genre}
+Concept: ${s.concept || ""}
+World: ${s.world_card_en || ""}
+Return ONLY JSON: {"cover_prompt_en":""}`);
+      if (r?.cover_prompt_en) s.cover_prompt_en = r.cover_prompt_en;
+    } catch {}
+  }
   // 1) Hikâyeye özel AI posteri — isim ve konuya birebir uygun
   if (k.gemini) {
     try {
@@ -171,6 +182,15 @@ Return ONLY JSON: {"cover_query_en":""}`);
       }
     } catch (e) { logErr("coverAI", e); }
   }
+  // 1b) Ücretsiz FLUX kapak — Gemini kotası doluysa devreye girer
+  try {
+    const img = await generateCoverPollinations(s, variant ? Date.now() % 99999 : s.id.length * 7919);
+    const name = s.id + "-" + Date.now() + ".jpg";
+    const file = path.join(covDir, name);
+    fs.writeFileSync(file, img.buf);
+    await stampCoverTitle(file, s.name, 0.86);
+    return setCover(name);
+  } catch (e) { logErr("coverFLUX", e); }
   // 2) Stok fotoğraf yedeği
   const url = await findCoverPhoto({
     pixabayKey: k.pixabay, pexelsKey: k.pexels,

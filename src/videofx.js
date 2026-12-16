@@ -153,7 +153,7 @@ async function burnSubtitles(input, assContent, output) {
 
 // Stok kapak fotoğrafına film-afişi tarzı seri ismi damgalar
 // (AI kapakta isim görselin içinde üretiliyor; bu, stok yedeği için)
-async function stampCoverTitle(imgPath, title) {
+async function stampCoverTitle(imgPath, title, cropRatio = 0.96) {
   const safeTitle = (title || "").toLocaleUpperCase("tr").replace(/[{}\\]/g, "").trim();
   if (!safeTitle) return imgPath;
   const dir = path.dirname(imgPath);
@@ -178,7 +178,7 @@ Dialogue: 0,0:00:00.00,0:00:10.00,Main,,0,0,0,,${safeTitle}
   try {
     await run([
       "-y", "-i", path.resolve(imgPath),
-      "-vf", `drawbox=x=0:y=ih-ih/4:w=iw:h=ih/4:color=black@0.32:t=fill,subtitles='${path.basename(assPath)}'`,
+      "-vf", `crop=iw:ih*${cropRatio},drawbox=x=0:y=ih-ih/4:w=iw:h=ih/4:color=black@0.32:t=fill,subtitles='${path.basename(assPath)}'`,
       "-q:v", "3", path.basename(outPath),
     ], 120000, dir);
     fs.unlinkSync(assPath);
