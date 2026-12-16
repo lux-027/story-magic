@@ -39,14 +39,14 @@ async function synthesize(text, voice, emotion, outPath, rateAdjust) {
   let lastErr;
   for (let attempt = 0; attempt < 3; attempt++) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lr-tts-"));
+    let tts = null;
     try {
-      const tts = new MsEdgeTTS();
+      tts = new MsEdgeTTS();
       await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3, { wordBoundaryEnabled: true });
       const { audioFilePath, metadataFilePath } = await Promise.race([
         tts.rawToFile(dir, ssml),
         new Promise((_, rej) => setTimeout(() => rej(new Error("TTS zaman aşımı (90sn)")), 90000)),
       ]);
-      tts.close();
       fs.copyFileSync(audioFilePath, outPath);
       let words = [];
       if (metadataFilePath && fs.existsSync(metadataFilePath)) {
@@ -68,10 +68,12 @@ async function synthesize(text, voice, emotion, outPath, rateAdjust) {
           }
         } catch {}
       }
+      try { tts.close(); } catch {}
       fs.rmSync(dir, { recursive: true, force: true });
       return { outPath, words };
     } catch (e) {
       lastErr = e;
+      try { tts?.close(); } catch {}
       fs.rmSync(dir, { recursive: true, force: true });
       await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
     }

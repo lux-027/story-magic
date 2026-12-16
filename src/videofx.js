@@ -11,7 +11,7 @@ const ENC_LIMIT = ["-threads", "2"];
 
 function run(args, timeoutMs = 300000, cwd = undefined) {
   return new Promise((resolve, reject) => {
-    execFile(ffmpeg, args, { timeout: timeoutMs, cwd }, (err, stdout, stderr) => {
+    execFile(ffmpeg, args, { timeout: timeoutMs, cwd, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err) reject(new Error("ffmpeg: " + (stderr || err.message).slice(-400)));
       else resolve(stdout);
     });

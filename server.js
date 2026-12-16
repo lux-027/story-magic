@@ -33,6 +33,16 @@ const keys = () => {
 const JOBS_DIR = path.join(DATA, "jobs");
 fs.mkdirSync(JOBS_DIR, { recursive: true });
 
+// Beklenmedik hatalar sunucuyu düşürmesin — logla ve devam et
+const ERR_LOG = path.join(DATA, "errors.log");
+function logErr(kind, e) {
+  try { fs.appendFileSync(ERR_LOG, `[${new Date().toISOString()}] ${kind}: ${e?.stack || e}\n`); } catch {}
+}
+process.on("unhandledRejection", e => logErr("unhandledRejection", e));
+process.on("uncaughtException", e => logErr("uncaughtException", e));
+process.on("exit", c => logErr("exit", "code " + c));
+process.on("SIGTERM", () => { logErr("signal", "SIGTERM"); process.exit(0); });
+
 function jobFile(id) { return path.join(JOBS_DIR, id + ".json"); }
 function readJob(id) { try { return JSON.parse(fs.readFileSync(jobFile(id), "utf8")); } catch { return null; } }
 function writeJob(j) { try { fs.writeFileSync(jobFile(j.id), JSON.stringify(j)); } catch {} }
@@ -166,6 +176,12 @@ async function api(req, res, url) {
 
   if (p === "/api/schedule" && req.method === "GET") {
     return send(res, 200, loadSched());
+  }
+
+  if (p === "/api/errors" && req.method === "GET") {
+    let lines = [];
+    try { lines = fs.readFileSync(ERR_LOG, "utf8").split("\n").filter(Boolean); } catch {}
+    return send(res, 200, { errors: lines.slice(-40) });
   }
 
   if (p === "/api/schedule" && req.method === "POST") {
