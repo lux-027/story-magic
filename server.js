@@ -22,8 +22,18 @@ fs.mkdirSync(OUT_ROOT, { recursive: true });
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml", ".mp4": "video/mp4", ".json": "application/json", ".ico": "image/x-icon", ".ttf": "font/ttf" };
 
-const readJson = (f, fb) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return fb; } };
-const writeJson = (f, v) => fs.writeFileSync(f, JSON.stringify(v, null, 2));
+const readJson = (f, fb) => {
+  try { return JSON.parse(fs.readFileSync(f, "utf8")); }
+  catch {
+    // yarım kalmış yazım → son sağlam yedeğe düş
+    try { return JSON.parse(fs.readFileSync(f + ".bak", "utf8")); } catch { return fb; }
+  }
+};
+const writeJson = (f, v) => {
+  fs.writeFileSync(f + ".tmp", JSON.stringify(v, null, 2));
+  fs.renameSync(f + ".tmp", f); // atomik — yarıda kesilse bile bozuk dosya kalmaz
+  try { fs.copyFileSync(f, f + ".bak"); } catch {} // .bak = son başarılı kayıt
+};
 const keys = () => {
   const k = readJson(KEYS_FILE, {});
   if (process.env.GEMINI_KEY) k.gemini = process.env.GEMINI_KEY;

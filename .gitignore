@@ -4,3 +4,5 @@ data/keys.json
 data/jobs/
 data/output/
 data/errors.log
+data/*.bak
+data/*.tmp
