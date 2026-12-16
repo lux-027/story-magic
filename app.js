@@ -303,18 +303,16 @@ function selectCardByName(stripId, name) {
 }
 
 // ---------- Tekli video üretimi ----------
-$("singleProduceBtn")?.addEventListener("click", async () => {
-  const btn = $("singleProduceBtn");
-  btn.disabled = true;
-  await saveSettingsNow();
+async function startSingleProduce(idea) {
   prodLive = { kind: "single", title: "Tekli video" };
   prodShow("Tekli video üretiliyor");
   try {
+    const st = await api("/api/state");
     const { jobId } = await api("/api/single/produce", "POST", {
-      category: selectedCardName("catStrip") || "İlginç Bilgiler",
-      tone: selectedCardName("toneStrip") || "Otomatik",
+      category: st.settings?.category || selectedCardName("catStrip") || "İlginç Bilgiler",
+      tone: st.settings?.tone || "Otomatik",
       seconds: selVal($("singleDurSel")) || 45,
-      idea: $("topicInput").value.trim(),
+      idea: idea || "",
     });
     const result = await pollJob(jobId);
     topProgress(100);
@@ -324,6 +322,15 @@ $("singleProduceBtn")?.addEventListener("click", async () => {
     if (!e.cancelled) toast("Üretim hatası: " + e.message, "err");
   }
   prodHide();
+}
+
+$("singleProduceBtn")?.addEventListener("click", async () => {
+  const btn = $("singleProduceBtn");
+  btn.disabled = true;
+  await saveSettingsNow();
+  const idea = $("topicInput")?.value.trim() || "";
+  showPage("studioPage");
+  await startSingleProduce(idea);
   btn.disabled = false;
 });
 async function saveSettingsNow() {
@@ -446,7 +453,7 @@ function renderEpisodesPage(s, page) {
         <p style="font-size:12px;color:var(--muted);line-height:1.55;min-height:54px">${e.summary || e.synopsis || ""}</p>
         ${e.file
           ? `<video class="video-inline" controls preload="metadata" src="/media/${encodeURIComponent(e.file)}"></video>`
-          : `<button class="btn-primary" style="width:100%;justify-content:center;margin-top:4px;padding:8px;font-size:12.5px" onclick="produceEp('${s.id}',${e.number},this)">Bölümü üret</button>`}
+          : `<button class="btn-primary" style="width:100%;justify-content:center;margin-top:4px;padding:8px;font-size:12.5px" onclick="produceEp('${s.id}',${e.number},this)">Stüdyoda üret</button>`}
       </div>
     </div>`).join("") + `</div>` +
     (pages > 1 ? `<div style="display:flex;gap:7px;justify-content:center;margin-top:16px">` +
@@ -454,9 +461,11 @@ function renderEpisodesPage(s, page) {
 }
 
 window.produceEp = async (seriesId, number, btn) => {
-  btn.disabled = true;
-  btn.textContent = "Üretiliyor…";
+  if (btn) { btn.disabled = true; btn.textContent = "Üretiliyor…"; }
   await saveSettingsNow();
+  try { await api("/api/series/activate", "POST", { id: seriesId }); } catch {}
+  await refreshSeries();
+  showPage("studioPage");
   prodLive = { kind: "series", title: `Bölüm ${number}`, series: (allSeries.find(x => x.id === seriesId) || {}).name || "Hikâye" };
   prodShow(`Bölüm ${number} üretiliyor`);
   try {
@@ -464,12 +473,10 @@ window.produceEp = async (seriesId, number, btn) => {
     const result = await pollJob(jobId);
     topProgress(100);
     toast(`"${result.title}" hazır — ${Math.round(result.duration)} sn, ${result.scenes} sahne.`);
-    await refreshSeries();
-    renderDetail();
+    loadState();
   } catch (e) {
     if (!e.cancelled) toast("Üretim hatası: " + e.message, "err");
-    btn.disabled = false;
-    btn.textContent = "Üret";
+    if (btn) { btn.disabled = false; btn.textContent = "Stüdyoda üret"; }
   }
   prodHide();
 };
@@ -879,24 +886,7 @@ $("singleStudioBtn")?.addEventListener("click", async () => {
   const btn = $("singleStudioBtn");
   btn.disabled = true;
   await saveSettingsNow();
-  prodLive = { kind: "single", title: "Tekli video" };
-  prodShow("Tekli video üretiliyor");
-  try {
-    const st = await api("/api/state");
-    const { jobId } = await api("/api/single/produce", "POST", {
-      category: st.settings?.category || "İlginç Bilgiler",
-      tone: st.settings?.tone || "Otomatik",
-      seconds: selVal($("singleDurSel")) || 45,
-      idea: "",
-    });
-    const result = await pollJob(jobId);
-    topProgress(100);
-    toast(`"${result.title}" hazır — Geçmiş sayfasında izleyebilirsin.`);
-    loadState();
-  } catch (e) {
-    if (!e.cancelled) toast("Üretim hatası: " + e.message, "err");
-  }
-  prodHide();
+  await startSingleProduce("");
   btn.disabled = false;
 });
 
