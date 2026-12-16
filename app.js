@@ -449,6 +449,26 @@ function renderSeriesGrid() {
     : '<p class="sub">Henüz hikâye yok — yukarıdan ilk serini oluştur.</p>';
 }
 
+window.shareSite = async () => {
+  const data = {
+    title: "MagicStory — Otomatik Shorts Stüdyosu",
+    text: "Yapay zekâyla Türkçe YouTube Shorts hikâyeleri üret — senaryo, seslendirme, görüntü ve altyazı otomatik.",
+    url: location.origin,
+  };
+  try {
+    if (navigator.share) { await navigator.share(data); return; }
+    throw new Error("no share api");
+  } catch (e) {
+    if (e.name === "AbortError") return; // kullanıcı paylaşımı kapattı
+    try {
+      await navigator.clipboard.writeText(`${data.text}\n${data.url}`);
+      toast("Bağlantı panoya kopyalandı — istediğin yerde paylaş.");
+    } catch {
+      toast("Bağlantı: " + data.url, "err");
+    }
+  }
+};
+
 window.openSeries = id => {
   openSeriesId = id;
   document.querySelectorAll("#contentPage > .panel, #contentPage > .grid2, #contentPage > h1, #contentPage > .sub").forEach(el => el.style.display = "none");

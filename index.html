@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
 <title>MagicStory — Otomatik Shorts Stüdyosu</title>
+<meta name="description" content="Yapay zekâyla Türkçe YouTube Shorts hikâyeleri üret: senaryo, seslendirme, görüntü ve altyazı otomatik hazırlanır.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="MagicStory — Otomatik Shorts Stüdyosu">
+<meta property="og:description" content="Yapay zekâyla Türkçe YouTube Shorts hikâyeleri üret: senaryo, seslendirme, görüntü ve altyazı otomatik.">
+<meta property="og:image" content="assets/logo.svg">
 <style>
 :root{
   --bg:#202020; --layer:#1b1b1b; --card:#2b2b2b; --card-2:#333333;
@@ -36,6 +41,10 @@ header .brand{font-size:19px;font-weight:750;letter-spacing:.3px;
 @keyframes magicShimmer{to{background-position:300% 0}}
 header .tagline{font-size:12px;color:var(--muted);border-left:1px solid var(--line);padding-left:13px}
 header .spacer{flex:1}
+.share-btn{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);
+  color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;margin-right:9px;
+  transition:color .15s,border-color .15s,background .15s}
+.share-btn:hover{color:var(--accent2);border-color:var(--accent2)}
 .channel-pill{display:flex;align-items:center;gap:8px;background:var(--input);
   border:1px solid var(--line);border-radius:20px;padding:6px 14px;font-size:12.5px;color:var(--muted);cursor:pointer;transition:border-color .15s}
 .channel-pill:hover{border-color:var(--line-hover)}
@@ -343,6 +352,7 @@ a{color:var(--accent)}
   <span class="brand">MagicStory</span>
   <span class="tagline">Otomatik Shorts stüdyosu</span>
   <div class="spacer"></div>
+  <button class="share-btn" id="shareBtn" title="Siteyi paylaş" onclick="shareSite()"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M8.3 10.8l7.4-3.8M8.3 13.2l7.4 3.8"/></svg></button>
   <div class="channel-pill" id="channelPill" onclick="showPage('youtubePage')"><span class="dot"></span> YouTube bağlı değil</div>
 </header>
 
