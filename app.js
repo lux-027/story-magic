@@ -40,7 +40,7 @@ function stageToStep(stage) {
   if (s.includes("seslendirme")) return 1;
   if (s.includes("görüntü") || s.includes("görsel") || s.includes("klip")) return 2;
   if (s.includes("birleş") || s.includes("altyazı") || s.includes("kurgu")) return 3;
-  if (s.includes("hazır")) return 4;
+  if (/\bhazır\b/.test(s)) return 4;
   return 1;
 }
 
@@ -107,7 +107,8 @@ function stageDetail(stage) {
   if (m && /görüntü|görsel|klip/i.test(s)) return `Sahne ${m[1]}/${m[2]} — görüntü bulunuyor ve işleniyor`;
   if (/birleş/i.test(s)) return "Sahneler tek videoda birleştiriliyor";
   if (/altyazı/i.test(s)) return "Kelime zamanlamalı altyazılar işleniyor";
-  if (/hazır/i.test(s)) return "Video hazır";
+  if (/\bhazır\b/i.test(s)) return "Video hazır";
+  if (/hazırlanıyor/i.test(s)) return "Üretim hazırlanıyor";
   return s;
 }
 function prodUpdate(pct, stage) {
