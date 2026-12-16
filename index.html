@@ -594,6 +594,17 @@ a{color:var(--accent)}
     onclick="event.stopPropagation();prodCancelNow()">✕</button>
 </div>
 
+<div class="modal-back" id="confirmModal">
+  <div class="modal">
+    <h3><span class="mh-ic" style="background:rgba(244,112,103,.12);border-color:rgba(244,112,103,.35);color:var(--err)"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4.5"/><path d="M12 16.8v.2"/><path d="M10.3 4.2L3.6 15.6A2 2 0 005.3 18.7h13.4a2 2 0 001.7-3.1L13.7 4.2a2 2 0 00-3.4 0z"/></svg></span>Emin misin?</h3>
+    <p class="sub" id="confirmMsg"></p>
+    <div class="amodes" style="flex-direction:row">
+      <button class="btn-secondary" id="confirmNo" style="flex:1">Vazgeç</button>
+      <button class="btn-secondary btn-danger" id="confirmYes" style="flex:1">Evet, iptal et</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-back" id="autoModal">
   <div class="modal">
     <h3><span class="mh-ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l1.7 4.9 4.9 1.7-4.9 1.7L12 16.7l-1.7-4.9-4.9-1.7 4.9-1.7z"/><path d="M18.6 14.6l.8 2.3 2.3.8-2.3.8-.8 2.3-.8-2.3-2.3-.8 2.3-.8z"/></svg></span>Otomatik üretim ne üretsin?</h3>

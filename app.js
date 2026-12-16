@@ -146,9 +146,23 @@ $("prodMinimize")?.addEventListener("click", () => {
   $("prodOverlay").classList.remove("show");
   $("prodChip").style.display = "flex";
 });
+// Site içi onay penceresi — native confirm() yerine
+function confirmDialog(msg, yesText = "Evet") {
+  return new Promise(res => {
+    const m = $("confirmModal");
+    $("confirmMsg").textContent = msg;
+    $("confirmYes").textContent = yesText;
+    m.classList.add("open");
+    const done = v => { m.classList.remove("open"); res(v); };
+    $("confirmYes").onclick = () => done(true);
+    $("confirmNo").onclick = () => done(false);
+    m.onclick = e => { if (e.target === m) done(false); };
+  });
+}
+
 window.prodCancelNow = async () => {
   if (!activeJobId) return;
-  if (!confirm("Üretim iptal edilsin mi? Şu ana kadarki işlem silinir.")) return;
+  if (!(await confirmDialog("Üretim iptal edilsin mi? Şu ana kadarki işlem silinir.", "Evet, iptal et"))) return;
   try { await api("/api/jobs/cancel", "POST", { jobId: activeJobId }); } catch {}
 };
 $("prodCancel")?.addEventListener("click", window.prodCancelNow);
