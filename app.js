@@ -222,7 +222,8 @@ window.showPage = id => {
 // ---------- Görsel kart listeleri ----------
 const cats = [
   ["Karışık", "mixed", "Her videoda farklı"], ["İlginç Bilgiler", "facts", "Aklına gelmeyen gerçekler"],
-  ["Gizemli Olaylar", "mystery", "Çözülemeyen dosyalar"], ["Tarih Sırları", "history", "Karanlık sayfalar"],
+  ["Gizemli Olaylar", "mystery", "Çözülemeyen dosyalar"], ["Korku ve Gerilim", "horror", "Tüyler ürperten anlar"],
+  ["Tarih Sırları", "history", "Karanlık sayfalar"],
   ["Uzay ve Bilim", "space", "Evrenin derinlikleri"], ["Psikoloji Bilgileri", "psychology", "Zihnin oyunları"],
   ["Hayvanlar Dünyası", "animals", "Vahşi doğanın sırları"], ["Teknoloji", "technology", "Geleceğin icatları"],
   ["Dünya Rekorları", "records", "İmkansızı başaranlar"], ["Ülkeler ve Kültürler", "culture", "Dünyanın renkleri"],
