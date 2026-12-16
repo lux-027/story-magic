@@ -21,7 +21,7 @@ function run(args, timeoutMs = 300000, cwd = undefined) {
 async function probeDuration(file) {
   const ffprobe = ffmpeg.replace(/ffmpeg(\.exe)?$/i, m => m.replace(/ffmpeg/i, "ffprobe"));
   return new Promise(resolve => {
-    execFile(ffprobe, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], (err, stdout) => {
+    execFile(ffprobe, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { timeout: 30000 }, (err, stdout) => {
       const v = parseFloat((stdout || "").trim());
       resolve(err || !isFinite(v) ? 0 : v);
     });
@@ -46,7 +46,7 @@ async function normalizeClip(input, output, needSeconds) {
 async function hasAudio(file) {
   const ffprobe = ffmpeg.replace(/ffmpeg(\.exe)?$/i, m => m.replace(/ffmpeg/i, "ffprobe"));
   return new Promise(resolve => {
-    execFile(ffprobe, ["-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type", "-of", "csv=p=0", file], (err, stdout) => {
+    execFile(ffprobe, ["-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type", "-of", "csv=p=0", file], { timeout: 30000 }, (err, stdout) => {
       resolve(!err && (stdout || "").trim().length > 0);
     });
   });

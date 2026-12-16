@@ -42,7 +42,10 @@ async function synthesize(text, voice, emotion, outPath, rateAdjust) {
     try {
       const tts = new MsEdgeTTS();
       await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3, { wordBoundaryEnabled: true });
-      const { audioFilePath, metadataFilePath } = await tts.rawToFile(dir, ssml);
+      const { audioFilePath, metadataFilePath } = await Promise.race([
+        tts.rawToFile(dir, ssml),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("TTS zaman aşımı (90sn)")), 90000)),
+      ]);
       tts.close();
       fs.copyFileSync(audioFilePath, outPath);
       let words = [];

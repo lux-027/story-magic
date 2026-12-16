@@ -37,6 +37,14 @@ function jobFile(id) { return path.join(JOBS_DIR, id + ".json"); }
 function readJob(id) { try { return JSON.parse(fs.readFileSync(jobFile(id), "utf8")); } catch { return null; } }
 function writeJob(j) { try { fs.writeFileSync(jobFile(j.id), JSON.stringify(j)); } catch {} }
 
+// Sunucu yeniden başladıysa yarım kalan işleri hatalı işaretle — istemci sonsuza beklemez
+for (const f of fs.readdirSync(JOBS_DIR)) {
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(JOBS_DIR, f), "utf8"));
+    if (j && !j.done) { j.done = true; j.error = "Sunucu yeniden başlatıldı — üretim yarıda kesildi."; writeJob(j); }
+  } catch {}
+}
+
 function makeJob() {
   const id = crypto.randomBytes(6).toString("hex");
   const j = {
@@ -388,7 +396,12 @@ async function api(req, res, url) {
 
   if (p.startsWith("/api/jobs/") && req.method === "GET") {
     const j = readJob(p.split("/").pop());
-    return j ? send(res, 200, { ...j, avgMs: avgProductionMs() }) : send(res, 404, { error: "job yok" });
+    if (!j) return send(res, 404, { error: "job yok" });
+    // Bekçi: 15 dk'dır ilerleme yazılmayan iş ölü sayılır
+    if (!j.done && Date.now() - fs.statSync(jobFile(j.id)).mtimeMs > 15 * 60 * 1000) {
+      j.done = true; j.error = "Üretim yanıt vermiyor — zaman aşımı."; writeJob(j);
+    }
+    return send(res, 200, { ...j, avgMs: avgProductionMs() });
   }
 
   if (p === "/api/history/delete" && req.method === "POST") {
