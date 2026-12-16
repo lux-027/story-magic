@@ -537,8 +537,8 @@ function renderEpisodesPage(s, page) {
   const pages = Math.ceil(s.episodes.length / EP_PAGE_SIZE);
   const items = s.episodes.slice(page * EP_PAGE_SIZE, page * EP_PAGE_SIZE + EP_PAGE_SIZE);
   const cover = coverSrc(s);
-  $("sdEpisodes").innerHTML = `<div style="display:flex;flex-direction:column">` + items.map(e => `
-    <div class="srow flat" style="cursor:default;flex-wrap:wrap">
+  $("sdEpisodes").innerHTML = `<div class="eplist">` + items.map(e => `
+    <div class="srow flat" style="cursor:default;flex-wrap:wrap${e.file ? ";grid-column:1/-1" : ""}">
       <div class="srow-thumb">
         <img class="srow-img" src="${cover}" alt="" onerror="this.style.display='none'">
         <span class="srow-eb">${e.number}</span>
