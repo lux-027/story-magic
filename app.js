@@ -477,7 +477,7 @@ function renderDetail() {
   renderEpisodesPage(s, epPage);
 }
 
-const EP_PAGE_SIZE = 2;
+const EP_PAGE_SIZE = 6;
 let epPage = 0;
 
 function epCover(s) {
@@ -536,11 +536,14 @@ function renderEpisodesPage(s, page) {
   const pages = Math.ceil(s.episodes.length / EP_PAGE_SIZE);
   const items = s.episodes.slice(page * EP_PAGE_SIZE, page * EP_PAGE_SIZE + EP_PAGE_SIZE);
   const cover = coverSrc(s);
-  $("sdEpisodes").innerHTML = `<div style="display:flex;flex-direction:column;gap:11px">` + items.map(e => `
-    <div class="srow" style="cursor:default;flex-wrap:wrap;align-items:center">
-      <img class="srow-img" src="${cover}" alt="" onerror="this.style.display='none'">
+  $("sdEpisodes").innerHTML = `<div style="display:flex;flex-direction:column">` + items.map(e => `
+    <div class="srow flat" style="cursor:default;flex-wrap:wrap">
+      <div class="srow-thumb">
+        <img class="srow-img" src="${cover}" alt="" onerror="this.style.display='none'">
+        <span class="srow-eb">${e.number}</span>
+      </div>
       <div class="srow-info">
-        <b><span class="srow-epnum">${e.number}</span>${e.title || "Bölüm " + e.number}</b>
+        <b>${e.title || "Bölüm " + e.number}</b>
         <span style="white-space:normal">${e.summary || e.synopsis || ""}</span>
       </div>
       ${e.file
