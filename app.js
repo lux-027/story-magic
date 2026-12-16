@@ -424,24 +424,21 @@ function coverSrc(s) {
   return s?.cover ? (s.cover.startsWith("assets/") ? "/" + s.cover : "/media/" + s.cover) : "assets/" + (GENRE_COVERS[s?.genre] || "mystery") + ".jpg";
 }
 
-function posterCardHtml(s, sel, onClick) {
+function seriesRowHtml(s, sel, onClick) {
   const done = s.episodes.filter(e => e.file).length;
-  const pct = Math.round(done / s.episodes.length * 100);
-  return `<div class="series-card poster${sel ? " sel" : ""}" onclick="${onClick}">
-    <div class="poster-img">
-      <img src="${coverSrc(s)}" alt="" onerror="this.style.display='none'">
-      <span class="poster-genre">${s.genre || "Hikâye"}</span>
-      <div class="poster-bottom">
-        <b>${s.name}</b>
-        <span class="peps">${done}/${s.episodes.length} bölüm üretildi</span>
-        <div class="bar"><div style="width:${pct}%"></div></div>
-      </div>
+  const finished = done >= s.episodes.length;
+  return `<div class="srow${sel ? " sel" : ""}" onclick="${onClick}">
+    <img class="srow-img" src="${coverSrc(s)}" alt="" onerror="this.src='assets/${GENRE_COVERS[s.genre] || "mystery"}.jpg'">
+    <div class="srow-info">
+      <b>${s.name}</b>
+      <span>${s.genre || "Hikâye"} · ${done}/${s.episodes.length} bölüm üretildi</span>
     </div>
+    <span class="srow-tag${finished ? " done" : ""}">${finished ? "Bitti" : "Aktif"}</span>
   </div>`;
 }
 
 function seriesCardEl(s) {
-  return posterCardHtml(s, false, `openSeries('${s.id}')`);
+  return seriesRowHtml(s, false, `openSeries('${s.id}')`);
 }
 function renderSeriesGrid() {
   const grid = $("seriesGrid");
@@ -982,8 +979,8 @@ function renderStudioSeries() {
     box.innerHTML = '<p class="sub">Henüz hikâye yok — "Yeni hikâye" ile başla.</p>';
     return;
   }
-  box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:13px">` +
-    allSeries.map(s => posterCardHtml(s, s.active, `activateSeries('${s.id}')`)).join("") + `</div>`;
+  box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:11px">` +
+    allSeries.map(s => seriesRowHtml(s, s.active, `activateSeries('${s.id}')`)).join("") + `</div>`;
 }
 
 function updateProduceHint(series) {

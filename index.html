@@ -206,6 +206,18 @@ body.mode-series .single-only{display:none}
 .series-card.poster .poster-img::after{content:"";position:absolute;inset:0;
   background:linear-gradient(180deg,rgba(10,10,14,.12) 35%,rgba(10,10,14,.55) 65%,rgba(10,10,14,.96))}
 .series-card.poster.sel{outline:2.5px solid var(--accent2);outline-offset:-1px;box-shadow:0 0 22px rgba(167,139,250,.35)}
+/* ---- Store tarzı liste satırları ---- */
+.srow{display:flex;align-items:center;gap:15px;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;padding:11px 15px;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s}
+.srow:hover{background:var(--card-2);border-color:var(--line-hover)}
+.srow.sel{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2) inset,0 0 18px rgba(167,139,250,.22)}
+.srow-img{width:66px;height:66px;border-radius:12px;object-fit:cover;flex-shrink:0;background:#242424}
+.srow-info{flex:1;min-width:0}
+.srow-info b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow-info span{display:block;font-size:12px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow-tag{flex-shrink:0;font-size:10.5px;font-weight:750;letter-spacing:.5px;text-transform:uppercase;
+  color:var(--muted);background:var(--input);border:1px solid var(--line);border-radius:8px;padding:5px 11px}
+.srow-tag.done{color:#6dd58c}
 .poster-genre{position:absolute;top:10px;left:10px;z-index:2;font-size:9px;font-weight:750;letter-spacing:.8px;
   text-transform:uppercase;background:rgba(8,8,11,.62);backdrop-filter:blur(6px);padding:4px 10px;border-radius:8px;color:#d3d8e0}
 .poster-bottom{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:12px 13px 13px}
@@ -466,7 +478,7 @@ a{color:var(--accent)}
       <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20V4H6.5A2.5 2.5 0 004 6.5z"/><path d="M9 8h7M9 11.5h5"/></svg></div>
       <div><h2>Hikâyelerim</h2><p>Oluşturduğun seriler — yönetmek için kartına tıkla.</p></div>
     </div>
-    <div id="seriesGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:15px;margin-top:8px"><p class="sub">Henüz hikâye yok — yukarıdan ilk serini oluştur.</p></div>
+    <div id="seriesGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:11px;margin-top:8px"><p class="sub">Henüz hikâye yok — yukarıdan ilk serini oluştur.</p></div>
   </div>
 
   <!-- HİKÂYE DETAY -->
