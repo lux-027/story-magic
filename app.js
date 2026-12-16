@@ -8,7 +8,11 @@ async function api(path, method = "GET", body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+  if (!res.ok) {
+    const err = new Error(data.error || ("HTTP " + res.status));
+    err.status = res.status;
+    throw err;
+  }
   return data;
 }
 
@@ -161,7 +165,13 @@ async function pollJob(jobId, title) {
   activeJobId = jobId;
   for (;;) {
     await new Promise(r => setTimeout(r, 1500));
-    const j = await api("/api/jobs/" + jobId);
+    let j;
+    try {
+      j = await api("/api/jobs/" + jobId);
+    } catch (e) {
+      if (e.status === 404) throw new Error("Üretim kaydı bulunamadı — sunucu yeniden başlatılmış, tekrar üret.");
+      throw e;
+    }
     if (j.avgMs) prodAvgMs = j.avgMs;
     prodUpdate(j.pct || 0, j.stage);
     topProgress(j.pct || 0);
