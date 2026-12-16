@@ -3,3 +3,4 @@ server.log
 data/keys.json
 data/jobs/
 data/output/
+data/errors.log
