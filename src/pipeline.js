@@ -5,11 +5,12 @@ const { synthesize } = require("./tts");
 const { findClip, download } = require("./stock");
 const fx = require("./videofx");
 const { createEpisodeScenes } = require("./gemini");
+const { logStage } = require("./logger");
 
 const OUT_ROOT = path.join(__dirname, "..", "data", "output");
 
 async function produceEpisode({ keys, series, episode, settings, job }) {
-  const log = (stage, pct) => job.progress(stage, pct);
+  const log = (stage, pct) => { job.progress(stage, pct); logStage(`${series.id}-ep${episode.number} ${pct}% ${stage}`); };
   const dir = path.join(OUT_ROOT, `${series.id}-ep${episode.number}`);
   fs.mkdirSync(dir, { recursive: true });
 

@@ -34,10 +34,7 @@ const JOBS_DIR = path.join(DATA, "jobs");
 fs.mkdirSync(JOBS_DIR, { recursive: true });
 
 // Beklenmedik hatalar sunucuyu düşürmesin — logla ve devam et
-const ERR_LOG = path.join(DATA, "errors.log");
-function logErr(kind, e) {
-  try { fs.appendFileSync(ERR_LOG, `[${new Date().toISOString()}] ${kind}: ${e?.stack || e}\n`); } catch {}
-}
+const { logErr, ERR_LOG } = require("./src/logger");
 process.on("unhandledRejection", e => logErr("unhandledRejection", e));
 process.on("uncaughtException", e => logErr("uncaughtException", e));
 process.on("exit", c => logErr("exit", "code " + c));
