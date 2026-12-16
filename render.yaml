@@ -11,3 +11,7 @@ services:
         value: 20
       - key: NODE_OPTIONS
         value: --max-old-space-size=192
+      - key: VIDEO_W
+        value: "720"
+      - key: VIDEO_H
+        value: "1280"
