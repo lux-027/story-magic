@@ -219,6 +219,41 @@ Return ONLY JSON: {"cover_prompt_en":""}`);
   return setCover(name);
 }
 
+// Her bölüme kendi sahnesine uygun küçük görsel — eksik arama terimlerini
+// tek Gemini çağrısıyla tamamlar, sonra deterministik stok foto çeker
+async function saveEpisodeImages(s, k) {
+  const covDir = path.join(ROOT, "assets", "covers");
+  fs.mkdirSync(covDir, { recursive: true });
+  const need = s.episodes.filter(e => !e.image || !fs.existsSync(path.join(ROOT, e.image)));
+  if (!need.length) return false;
+  const noQuery = need.filter(e => !e.image_query_en);
+  if (noQuery.length && k.gemini) {
+    try {
+      const r = await generateJson(k.gemini, `For each episode give a 3-5 word ENGLISH stock-photo search phrase matching its key visual.
+${noQuery.map(e => `${e.number}. ${e.title}: ${e.synopsis}`).join("\n")}
+Return ONLY JSON: {"queries":[{"number":${noQuery[0].number},"image_query_en":""}]}`);
+      for (const q of r?.queries || []) {
+        const e = s.episodes.find(x => x.number === q.number);
+        if (e && q.image_query_en) e.image_query_en = q.image_query_en;
+      }
+    } catch {}
+  }
+  for (const e of need) {
+    const name = `ep-${s.id}-${e.number}.jpg`;
+    const file = path.join(covDir, name);
+    if (fs.existsSync(file)) { e.image = "assets/covers/" + name; continue; }
+    try {
+      const url = await findCoverPhoto({
+        pixabayKey: k.pixabay, pexelsKey: k.pexels,
+        variant: e.number,
+        queries: [e.image_query_en, GENRE_COVER_Q[s.genre] || null],
+      });
+      if (url) { await download(url, file); e.image = "assets/covers/" + name; }
+    } catch {}
+  }
+  return true;
+}
+
 async function api(req, res, url) {
   const p = url.pathname;
 
@@ -377,6 +412,8 @@ async function api(req, res, url) {
         saveSeries(series);
         j.progress("Plan hazır", 100);
         j.result = series; finishJob(j);
+        // bölüm görsellerini arka planda doldur
+        saveEpisodeImages(series, k).then(ok => { if (ok) saveSeries(series); }).catch(() => {});
       } catch (e) { j.error = e.message; finishJob(j); }
     })();
     return send(res, 200, { jobId: j.id });
@@ -400,6 +437,7 @@ async function api(req, res, url) {
         s.episodes.push(...eps);
         s.targetEpisodes = s.episodes.length;
         saveSeries(s);
+        saveEpisodeImages(s, k).then(ok => { if (ok) saveSeries(s); }).catch(() => {});
         j.progress("Devam hazır", 100);
         j.result = { added: eps.length }; finishJob(j);
       } catch (e) { j.error = e.message; finishJob(j); }
@@ -633,6 +671,7 @@ if (require.main === module) {
         if (coverPath && fs.existsSync(coverPath)) continue;
         if (s.cover) s.cover = undefined;
         try { if (await saveSeriesCover(s, k)) changed = true; } catch {}
+        try { if (await saveEpisodeImages(s, k)) changed = true; } catch {}
       }
       if (changed) writeJson(SERIES_FILE, list);
     } catch (e) { logErr("coverBackfill", e); }

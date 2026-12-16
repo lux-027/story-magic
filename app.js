@@ -540,7 +540,7 @@ function renderEpisodesPage(s, page) {
   $("sdEpisodes").innerHTML = `<div class="eplist">` + items.map(e => `
     <div class="srow flat" style="cursor:default;flex-wrap:wrap${e.file ? ";grid-column:1/-1" : ""}">
       <div class="srow-thumb">
-        <img class="srow-img" src="${cover}" alt="" onerror="this.style.display='none'">
+        <img class="srow-img" src="${e.image ? "/" + e.image : cover}" alt="" onerror="this.onerror=null;this.src='${cover}'">
         <span class="srow-eb">${e.number}</span>
       </div>
       <div class="srow-info">

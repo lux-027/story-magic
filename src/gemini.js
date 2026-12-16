@@ -66,7 +66,9 @@ Requirements:
 Return ONLY JSON:
 {"name":"","concept":"","atmosphere":"","visual_style_en":"","world_card_en":"","cover_query_en":"",
  "characters":[{"name":"","role":"","appearance_en":""}],
- "episodes":[{"number":1,"title":"","synopsis":"","hook":"","cliffhanger":""}]}`;
+ "episodes":[{"number":1,"title":"","synopsis":"","hook":"","cliffhanger":"",
+ "image_query_en":""}]}`;
+// image_query_en: 3-5 word ENGLISH stock-photo phrase for the episode's key visual
   const series = await generateJson(key, prompt);
   series.genre = genre;
   series.targetEpisodes = episodeCount;
