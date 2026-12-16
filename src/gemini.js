@@ -181,4 +181,46 @@ Return ONLY JSON:
   return ep;
 }
 
-module.exports = { generateJson, createWorldBible, createEpisodeScenes, createSingleScenes };
+// Hikâyeye özel AI film afişi üretir (stok foto yerine)
+async function generateCoverImage(key, series) {
+  const prompt = `Cinematic vertical movie poster key art for a YouTube Shorts series.
+Title: "${series.name}"
+Genre: ${series.genre}
+Story concept: ${series.concept}
+Visual style (use verbatim): ${series.visual_style_en}
+The image MUST capture this specific story's premise — like a real streaming-service poster.
+Dramatic lighting, film-poster composition, high detail, moody atmosphere.
+NO text, NO letters, NO logos, NO watermark. Vertical 9:16 orientation.`;
+  const models = ["gemini-2.5-flash-image", "gemini-2.0-flash-exp-image-generation"];
+  let lastErr;
+  for (const model of models) {
+    for (const cfg of [
+      { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "9:16" } },
+      { responseModalities: ["IMAGE"] },
+    ]) {
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST",
+          headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: cfg,
+          }),
+          signal: AbortSignal.timeout(60000),
+        });
+        if (!res.ok) { lastErr = model + ": " + res.status; continue; }
+        const data = await res.json();
+        for (const part of data.candidates?.[0]?.content?.parts || []) {
+          if (part.inlineData?.data) {
+            const mime = part.inlineData.mimeType || "image/png";
+            return { buf: Buffer.from(part.inlineData.data, "base64"), ext: mime.includes("jpeg") || mime.includes("jpg") ? "jpg" : "png" };
+          }
+        }
+        lastErr = model + ": görsel yok";
+      } catch (e) { lastErr = model + ": " + e.message; }
+    }
+  }
+  throw new Error("AI kapak üretilemedi: " + lastErr);
+}
+
+module.exports = { generateJson, createWorldBible, createEpisodeScenes, createSingleScenes, generateCoverImage };

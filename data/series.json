@@ -101,7 +101,8 @@
     "active": true,
     "approved": false,
     "createdAt": "2026-12-15T19:40:08.976Z",
-    "cover": "assets/covers/a249a27b050b888b-1797459825899.jpg"
+    "cover": "assets/covers/a249a27b050b888b-1797463800568.jpg",
+    "cover_query_en": "night subway cleaner listening to headphones"
   },
   {
     "name": "Son Mesaj",
@@ -210,6 +211,7 @@
     "active": false,
     "approved": false,
     "createdAt": "2026-12-15T19:30:01.407Z",
-    "cover": "assets/covers/7ba2a1fa87a0ff72-1797459826569.jpg"
+    "cover": "assets/covers/7ba2a1fa87a0ff72-1797463754934.jpg",
+    "cover_query_en": "phone notifications in dark room"
   }
 ]

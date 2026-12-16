@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const yt = require("./src/youtube");
-const { createWorldBible, createSingleScenes } = require("./src/gemini");
+const { createWorldBible, createSingleScenes, generateCoverImage, generateJson } = require("./src/gemini");
 const { produceEpisode, OUT_ROOT } = require("./src/pipeline");
 const { findCoverPhoto, download } = require("./src/stock");
 
@@ -136,6 +136,35 @@ const GENRE_COVER_Q = {
 async function saveSeriesCover(s, k, variant = 0) {
   const covDir = path.join(ROOT, "assets", "covers");
   fs.mkdirSync(covDir, { recursive: true });
+  const setCover = (name) => {
+    for (const f of fs.readdirSync(covDir)) {
+      if (f.startsWith(s.id + "-") && f !== name) try { fs.unlinkSync(path.join(covDir, f)); } catch {}
+    }
+    s.cover = "assets/covers/" + name;
+    return true;
+  };
+  // 0) Eski serilerde cover_query_en yok — isim+konudan İngilizce arama terimi üret
+  if (!s.cover_query_en && k.gemini) {
+    try {
+      const r = await generateJson(k.gemini, `Give a short English stock-photo search phrase (3-6 words) that captures this story's poster image.
+Story title: "${s.name}"
+Concept: ${s.concept || ""}
+Return ONLY JSON: {"cover_query_en":""}`);
+      if (r?.cover_query_en) s.cover_query_en = r.cover_query_en;
+    } catch {}
+  }
+  // 1) Hikâyeye özel AI posteri — isim ve konuya birebir uygun
+  if (k.gemini) {
+    try {
+      const img = await generateCoverImage(k.gemini, s);
+      if (img?.buf?.length) {
+        const name = s.id + "-" + Date.now() + "." + img.ext;
+        fs.writeFileSync(path.join(covDir, name), img.buf);
+        return setCover(name);
+      }
+    } catch (e) { logErr("coverAI", e); }
+  }
+  // 2) Stok fotoğraf yedeği
   const url = await findCoverPhoto({
     pixabayKey: k.pixabay, pexelsKey: k.pexels,
     variant,
@@ -148,11 +177,7 @@ async function saveSeriesCover(s, k, variant = 0) {
   if (!url) return false;
   const name = s.id + "-" + Date.now() + ".jpg";
   await download(url, path.join(covDir, name));
-  for (const f of fs.readdirSync(covDir)) {
-    if (f.startsWith(s.id + "-") && f !== name) try { fs.unlinkSync(path.join(covDir, f)); } catch {}
-  }
-  s.cover = "assets/covers/" + name;
-  return true;
+  return setCover(name);
 }
 
 async function api(req, res, url) {
