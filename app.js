@@ -656,7 +656,10 @@ async function refreshYoutube() {
     $("subs").textContent = Number(ch.subscribers).toLocaleString("tr");
     $("views").textContent = Number(ch.views).toLocaleString("tr");
     $("vids").textContent = ch.videos;
-    if (pill) { pill.classList.add("on"); pill.innerHTML = '<span class="dot"></span> ' + ch.title; }
+    if (pill) {
+      pill.classList.add("on");
+      pill.innerHTML = (ch.thumbnail ? `<img class="pill-av" src="${ch.thumbnail}" alt="">` : '<span class="dot"></span>') + ` <span class="pill-name">${ch.title}</span>`;
+    }
   } catch {
     $("ytStatus").textContent = "BAĞLI DEĞİL";
     $("ytStatus").classList.add("off");
