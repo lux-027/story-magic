@@ -132,11 +132,12 @@ const GENRE_COVER_Q = {
   "Bilim Kurgu": "sci-fi futuristic neon city",
   "Karanlık Fantastik": "dark fantasy epic castle",
 };
-async function saveSeriesCover(s, k) {
-  const covDir = path.join(OUT_ROOT, "covers");
+async function saveSeriesCover(s, k, variant = 0) {
+  const covDir = path.join(ROOT, "assets", "covers");
   fs.mkdirSync(covDir, { recursive: true });
   const url = await findCoverPhoto({
     pixabayKey: k.pixabay, pexelsKey: k.pexels,
+    variant,
     queries: [
       s.cover_query_en,
       (s.world_card_en || "").split(/\s+/).slice(0, 6).join(" "),
@@ -149,7 +150,7 @@ async function saveSeriesCover(s, k) {
   for (const f of fs.readdirSync(covDir)) {
     if (f.startsWith(s.id + "-") && f !== name) try { fs.unlinkSync(path.join(covDir, f)); } catch {}
   }
-  s.cover = "covers/" + name;
+  s.cover = "assets/covers/" + name;
   return true;
 }
 
@@ -307,7 +308,7 @@ async function api(req, res, url) {
     const s = list.find(x => x.id === b.seriesId);
     if (!s) return send(res, 404, { error: "Seri bulunamadı" });
     const k = keys();
-    const ok = await saveSeriesCover(s, k).catch(() => false);
+    const ok = await saveSeriesCover(s, k, Date.now()).catch(() => false);
     if (!ok) return send(res, 400, { error: "Kapak fotoğrafı bulunamadı — Pixabay/Pexels anahtarı gerekli." });
     writeJson(SERIES_FILE, list);
     return send(res, 200, { cover: s.cover });
@@ -505,7 +506,10 @@ if (require.main === module) {
       const list = readJson(SERIES_FILE, []);
       let changed = false;
       for (const s of list) {
-        if (s.cover) continue;
+        const coverPath = s.cover?.startsWith("assets/") ? path.join(ROOT, s.cover)
+          : s.cover ? path.join(OUT_ROOT, s.cover) : null;
+        if (coverPath && fs.existsSync(coverPath)) continue;
+        if (s.cover) s.cover = undefined;
         try { if (await saveSeriesCover(s, k)) changed = true; } catch {}
       }
       if (changed) writeJson(SERIES_FILE, list);

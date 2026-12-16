@@ -100,7 +100,8 @@
     "id": "a249a27b050b888b",
     "active": true,
     "approved": false,
-    "createdAt": "2026-12-15T19:40:08.976Z"
+    "createdAt": "2026-12-15T19:40:08.976Z",
+    "cover": "assets/covers/a249a27b050b888b-1797459825899.jpg"
   },
   {
     "name": "Son Mesaj",
@@ -208,6 +209,7 @@
     "id": "7ba2a1fa87a0ff72",
     "active": false,
     "approved": false,
-    "createdAt": "2026-12-15T19:30:01.407Z"
+    "createdAt": "2026-12-15T19:30:01.407Z",
+    "cover": "assets/covers/7ba2a1fa87a0ff72-1797459826569.jpg"
   }
 ]

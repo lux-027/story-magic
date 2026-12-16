@@ -371,7 +371,7 @@ let allSeries = [];
 let openSeriesId = null;
 
 function coverSrc(s) {
-  return s?.cover ? "/media/" + s.cover : "assets/" + (GENRE_COVERS[s?.genre] || "mystery") + ".jpg";
+  return s?.cover ? (s.cover.startsWith("assets/") ? "/" + s.cover : "/media/" + s.cover) : "assets/" + (GENRE_COVERS[s?.genre] || "mystery") + ".jpg";
 }
 
 function posterCardHtml(s, sel, onClick) {

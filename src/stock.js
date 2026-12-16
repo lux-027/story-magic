@@ -62,8 +62,15 @@ async function download(url, outPath) {
   return outPath;
 }
 
-// Hikâye kapağı için dikey fotoğraf bulur (Netflix posteri gibi)
-async function findCoverPhoto({ pixabayKey, pexelsKey, queries }) {
+// Hikâye kapağı için dikey fotoğraf bulur (Netflix posteri gibi).
+// variant=0 → deterministik seçim (aynı sorgu hep aynı görseli verir, fs resetlense bile)
+function pickIdx(query, n, variant) {
+  if (variant) return Math.floor(Math.random() * n);
+  let h = 0;
+  for (const c of String(query)) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return Math.abs(h) % n;
+}
+async function findCoverPhoto({ pixabayKey, pexelsKey, queries, variant = 0 }) {
   for (const q of queries.filter(Boolean)) {
     const cands = [];
     if (pixabayKey) {
@@ -86,7 +93,7 @@ async function findCoverPhoto({ pixabayKey, pexelsKey, queries }) {
         }
       } catch {}
     }
-    if (cands.length) return cands[Math.floor(Math.random() * cands.length)];
+    if (cands.length) return cands[pickIdx(q, cands.length, variant)];
   }
   return null;
 }
