@@ -57,12 +57,14 @@ Requirements:
 - "world_card_en": fixed location and atmosphere description in ENGLISH: lighting, color palette, weather, time of day,
   recurring props and mood, written as reusable prompt text.
 - "visual_style_en": fixed cinematic style in ENGLISH: camera type, lens, lighting style, film grain, color grade.
+- "cover_query_en": a cinematic stock-photo search phrase in ENGLISH (3-6 words) for this story's poster image —
+  it must capture THIS specific premise, e.g. "abandoned hospital corridor night" or "old lighthouse stormy sea".
 - Episode summaries concise but concrete: place, conflict, discovery, turn.
 - "hook": the exact attention-grabbing opening idea. "cliffhanger": final unresolved beat leading to next episode.
 - Episode 1 must be unusually gripping and understandable without context.
 
 Return ONLY JSON:
-{"name":"","concept":"","atmosphere":"","visual_style_en":"","world_card_en":"",
+{"name":"","concept":"","atmosphere":"","visual_style_en":"","world_card_en":"","cover_query_en":"",
  "characters":[{"name":"","role":"","appearance_en":""}],
  "episodes":[{"number":1,"title":"","synopsis":"","hook":"","cliffhanger":""}]}`;
   const series = await generateJson(key, prompt);

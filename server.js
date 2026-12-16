@@ -140,7 +140,11 @@ async function saveSeriesCover(s, k) {
   fs.mkdirSync(covDir, { recursive: true });
   const url = await findCoverPhoto({
     pixabayKey: k.pixabay, pexelsKey: k.pexels,
-    queries: [GENRE_COVER_Q[s.genre] || null, (s.world_card_en || "").split(/\s+/).slice(0, 5).join(" ")],
+    queries: [
+      s.cover_query_en,
+      (s.world_card_en || "").split(/\s+/).slice(0, 6).join(" "),
+      GENRE_COVER_Q[s.genre] || null,
+    ],
   });
   if (!url) return false;
   const name = s.id + "-" + Date.now() + ".jpg";
@@ -497,5 +501,18 @@ async function handler(req, res) {
 if (require.main === module) {
   const server = http.createServer((req, res) => { handler(req, res).catch(e => { try { send(res, 500, { error: e.message }); } catch {} }); });
   server.listen(PORT, () => console.log(`MagicStory: http://localhost:${PORT}`));
+  // Kapağı olmayan serilere arka planda kapak fotoğrafı çek
+  setTimeout(async () => {
+    try {
+      const k = keys();
+      const list = readJson(SERIES_FILE, []);
+      let changed = false;
+      for (const s of list) {
+        if (s.cover) continue;
+        try { if (await saveSeriesCover(s, k)) changed = true; } catch {}
+      }
+      if (changed) writeJson(SERIES_FILE, list);
+    } catch (e) { logErr("coverBackfill", e); }
+  }, 5000);
 }
 module.exports = handler;
