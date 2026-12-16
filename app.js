@@ -450,7 +450,7 @@ function renderSeriesGrid() {
 
 window.openSeries = id => {
   openSeriesId = id;
-  document.querySelectorAll("#contentPage > .panel, #contentPage > .grid2").forEach(el => el.style.display = "none");
+  document.querySelectorAll("#contentPage > .panel, #contentPage > .grid2, #contentPage > h1, #contentPage > .sub").forEach(el => el.style.display = "none");
   $("seriesDetail").style.display = "block";
   renderDetail();
   window.scrollTo(0, 0);
@@ -597,7 +597,7 @@ async function createPlan() {
 $("planBtn")?.addEventListener("click", createPlan);
 $("backToSeries")?.addEventListener("click", () => {
   $("seriesDetail").style.display = "none";
-  document.querySelectorAll("#contentPage > .panel, #contentPage > .grid2").forEach(el => el.style.display = "");
+  document.querySelectorAll("#contentPage > .panel, #contentPage > .grid2, #contentPage > h1, #contentPage > .sub").forEach(el => el.style.display = "");
   refreshSeries();
 });
 
