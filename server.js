@@ -356,9 +356,15 @@ async function api(req, res, url) {
     const allSeries = readJson(SERIES_FILE, []);
     const s = b.seriesId ? allSeries.find(x => x.id === b.seriesId) : activeSeries();
     if (!s) return send(res, 400, { error: "Seri bulunamadı" });
-    const epNum = b.number || (s.episodes.find(e => !e.file)?.number);
-    const episode = s.episodes.find(e => e.number === epNum);
-    if (!episode) return send(res, 400, { error: "Bölüm bulunamadı" });
+    // Sıralama asla bozulmaz: yalnızca dosyası olmayan ilk bölüm üretilebilir
+    const nextEp = s.episodes.find(e => !e.file);
+    if (!nextEp) return send(res, 400, { error: "Seri tamamlandı — tüm bölümler üretildi." });
+    if (b.number && b.number !== nextEp.number) {
+      const done = s.episodes.find(e => e.number === b.number && e.file);
+      return send(res, 400, { error: done ? `Bölüm ${b.number} zaten üretildi.` : `Sıralama bozulamaz — önce Bölüm ${nextEp.number} üretilmeli.` });
+    }
+    const epNum = nextEp.number;
+    const episode = nextEp;
     if (productionBusy()) return send(res, 409, { error: "Zaten bir üretim sürüyor — bitince tekrar dene." });
     const j = makeJob({ kind: "episode", title: `${s.name} — Bölüm ${epNum}`, series: s.name });
     const settings = { language: "tr", captions: true, ...readJson(SETTINGS_FILE, {}), extraInstruction: b.instruction || "" };

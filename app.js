@@ -678,7 +678,15 @@ document.querySelectorAll("#autoModal [data-amode]").forEach(btn => {
     await api("/api/schedule", "POST", { enabled: true, mode });
     const updated = await api("/api/schedule");
     updateAutoUI(updated.enabled, updated.times, updated.mode);
-    toast(mode === "single" ? "Otomatik üretim açıldı — saatlerde tekli video üretilecek." : "Otomatik üretim açıldı — saatlerde sıradaki bölüm üretilecek.");
+    if (mode === "single") {
+      toast("Otomatik üretim açıldı — saatlerinde tekli video üretilecek.");
+    } else {
+      const st = await api("/api/state").catch(() => null);
+      const nextEp = st?.series?.episodes?.find(e => !e.file);
+      toast(nextEp
+        ? `Otomatik üretim açıldı — sıradaki Bölüm ${nextEp.number} üretilecek, sıralama korunur.`
+        : "Otomatik üretim açıldı — saatlerinde sıradaki bölüm üretilecek.");
+    }
   });
 });
 
