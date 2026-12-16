@@ -46,7 +46,23 @@ function makeJob() {
   writeJob(j);
   return j;
 }
-function finishJob(j) { j.done = true; writeJob(j); }
+function finishJob(j) { j.done = true; j.finishedAt = Date.now(); writeJob(j); }
+
+function avgProductionMs() {
+  try {
+    const ds = fs.readdirSync(JOBS_DIR).map(f => {
+      try {
+        const fp = path.join(JOBS_DIR, f);
+        const j = JSON.parse(fs.readFileSync(fp, "utf8"));
+        if (!j.done || j.error || j.cancel || !j.startedAt) return null;
+        const d = (j.finishedAt || fs.statSync(fp).mtimeMs) - j.startedAt;
+        return d >= 30000 && d <= 3 * 3600 * 1000 ? { t: j.startedAt, d } : null;
+      } catch { return null; }
+    }).filter(Boolean).sort((a, b) => b.t - a.t).slice(0, 20);
+    if (!ds.length) return null;
+    return Math.round(ds.reduce((s, x) => s + x.d, 0) / ds.length);
+  } catch { return null; }
+}
 
 function body(req) {
   return new Promise(resolve => {
@@ -257,7 +273,7 @@ async function api(req, res, url) {
         episode.producedAt = new Date().toISOString();
         saveSeries(s);
         const hist = readJson(HISTORY_FILE, []);
-        hist.unshift({ ...result, series: s.name, episode: epNum, date: new Date().toISOString(), uploaded: false });
+        hist.unshift({ ...result, series: s.name, episode: epNum, date: new Date().toISOString(), uploaded: false, durationMs: Date.now() - j.startedAt });
         writeJson(HISTORY_FILE, hist.slice(0, 60));
         j.result = result; finishJob(j);
       } catch (e) { j.error = e.message; finishJob(j); }
@@ -283,7 +299,7 @@ async function api(req, res, url) {
         settings.singleScenes = scenes;
         const result = await produceEpisode({ keys: k, series, episode: series.episodes[0], settings, job: j });
         const hist = readJson(HISTORY_FILE, []);
-        hist.unshift({ ...result, series: "Tekli video", episode: 0, date: new Date().toISOString(), uploaded: false });
+        hist.unshift({ ...result, series: "Tekli video", episode: 0, date: new Date().toISOString(), uploaded: false, durationMs: Date.now() - j.startedAt });
         writeJson(HISTORY_FILE, hist.slice(0, 60));
         j.result = result;
       } catch (e) { j.error = e.message; }
@@ -317,7 +333,7 @@ async function api(req, res, url) {
 
   if (p.startsWith("/api/jobs/") && req.method === "GET") {
     const j = readJob(p.split("/").pop());
-    return j ? send(res, 200, j) : send(res, 404, { error: "job yok" });
+    return j ? send(res, 200, { ...j, avgMs: avgProductionMs() }) : send(res, 404, { error: "job yok" });
   }
 
   if (p === "/api/history/delete" && req.method === "POST") {
@@ -361,7 +377,7 @@ setInterval(async () => {
     ep.producedAt = new Date().toISOString();
     saveSeries(s);
     const hist = readJson(HISTORY_FILE, []);
-    hist.unshift({ ...result, series: s.name, episode: ep.number, date: new Date().toISOString(), uploaded: false });
+    hist.unshift({ ...result, series: s.name, episode: ep.number, date: new Date().toISOString(), uploaded: false, durationMs: Date.now() - j.startedAt });
     writeJson(HISTORY_FILE, hist.slice(0, 60));
     j.result = result;
   } catch (e) { j.error = e.message; }

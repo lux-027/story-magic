@@ -181,6 +181,7 @@ body.mode-series .single-only{display:none}
 .ringpct small{font-size:12px;color:var(--muted);font-weight:500;display:block;letter-spacing:0}
 .pbar{height:6px;border-radius:3px;background:#26282e;overflow:hidden;margin-top:8px}
 .pbar div{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent-dark),var(--accent));transition:width .5s ease}
+.pavg{font-size:11.5px;color:var(--muted);margin-top:8px;min-height:14px}
 .psteps{margin-top:16px;display:flex;flex-direction:column;gap:9px}
 .pstep{display:flex;align-items:center;gap:11px;font-size:13px;color:#6a6d75;transition:color .3s}
 .pstep .sdot{width:20px;height:20px;border-radius:50%;border:2px solid #3a3d44;display:flex;align-items:center;justify-content:center;
@@ -475,6 +476,7 @@ a{color:var(--accent)}
       <div class="ringpct"><span id="prodPct">0</span>%<small id="prodStage">Hazırlanıyor</small></div>
     </div>
     <div class="pbar"><div id="prodBar" style="width:0%"></div></div>
+    <div class="pavg" id="prodAvg"></div>
     <div class="psteps" id="prodSteps"></div>
     <div style="display:flex;gap:10px;margin-top:22px;justify-content:flex-end">
       <button class="btn-secondary" id="prodMinimize">Arka plana al</button>

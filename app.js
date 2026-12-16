@@ -40,7 +40,7 @@ function stageToStep(stage) {
   return 1;
 }
 
-let prodTarget = 0, prodShown = 0, prodTimer = null, prodStartTime = 0, prodStageText = "";
+let prodTarget = 0, prodShown = 0, prodTimer = null, prodStartTime = 0, prodStageText = "", prodAvgMs = 0;
 let activeJobId = null, prodMinimized = false, prodTitleText = "";
 const PRODUCE_BTNS = ["singleProduceBtn", "singleStudioBtn", "produceBtn", "planBtn"];
 
@@ -60,7 +60,7 @@ function prodShow(title) {
   $("prodChip").style.display = "none";
   prodMinimized = false;
   lockProduceButtons(true);
-  prodTarget = 0; prodShown = 0; prodStartTime = Date.now();
+  prodTarget = 0; prodShown = 0; prodStartTime = Date.now(); prodAvgMs = 0;
   prodUpdate(0, "Hazırlanıyor");
   clearInterval(prodTimer);
   prodTimer = setInterval(() => {
@@ -74,6 +74,10 @@ function fmtElapsed() {
   const s = Math.floor((Date.now() - prodStartTime) / 1000);
   return s < 60 ? s + " sn" : Math.floor(s / 60) + " dk " + (s % 60) + " sn";
 }
+function fmtDur(ms) {
+  const s = Math.round(ms / 1000);
+  return s < 60 ? s + " sn" : Math.floor(s / 60) + " dk " + (s % 60) + " sn";
+}
 function paintProd() {
   const C = 169.6;
   const pct = Math.min(100, prodShown);
@@ -81,6 +85,7 @@ function paintProd() {
   $("prodPct").textContent = Math.round(pct);
   $("prodStage").textContent = prodStageText + " · " + fmtElapsed();
   $("prodBar").style.width = pct + "%";
+  $("prodAvg").textContent = prodAvgMs ? "Ortalama üretim süresi: ~" + fmtDur(prodAvgMs) : "";
   const chipC = 169.6;
   $("chipRing").style.strokeDashoffset = chipC - (chipC * pct / 100);
   $("chipPct").textContent = "%" + Math.round(pct) + " · " + prodStageText;
@@ -151,6 +156,7 @@ async function pollJob(jobId, title) {
   for (;;) {
     await new Promise(r => setTimeout(r, 1500));
     const j = await api("/api/jobs/" + jobId);
+    if (j.avgMs) prodAvgMs = j.avgMs;
     prodUpdate(j.pct || 0, j.stage);
     topProgress(j.pct || 0);
     if (j.done) {
