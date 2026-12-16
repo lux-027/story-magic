@@ -62,4 +62,33 @@ async function download(url, outPath) {
   return outPath;
 }
 
-module.exports = { findClip, download };
+// Hikâye kapağı için dikey fotoğraf bulur (Netflix posteri gibi)
+async function findCoverPhoto({ pixabayKey, pexelsKey, queries }) {
+  for (const q of queries.filter(Boolean)) {
+    const cands = [];
+    if (pixabayKey) {
+      try {
+        const res = await fetch(`https://pixabay.com/api/?key=${encodeURIComponent(pixabayKey)}&q=${encodeURIComponent(q)}&image_type=photo&orientation=vertical&safesearch=true&per_page=15`,
+          { signal: AbortSignal.timeout(20000) });
+        if (res.ok) {
+          const data = await res.json();
+          for (const h of data.hits || []) if (h.largeImageURL) cands.push(h.largeImageURL);
+        }
+      } catch {}
+    }
+    if (pexelsKey) {
+      try {
+        const res = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&orientation=portrait&per_page=15`,
+          { headers: { Authorization: pexelsKey }, signal: AbortSignal.timeout(20000) });
+        if (res.ok) {
+          const data = await res.json();
+          for (const p of data.photos || []) { const u = p.src?.portrait || p.src?.large; if (u) cands.push(u); }
+        }
+      } catch {}
+    }
+    if (cands.length) return cands[Math.floor(Math.random() * cands.length)];
+  }
+  return null;
+}
+
+module.exports = { findClip, download, findCoverPhoto };

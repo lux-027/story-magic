@@ -6,6 +6,7 @@ const crypto = require("crypto");
 const yt = require("./src/youtube");
 const { createWorldBible, createSingleScenes } = require("./src/gemini");
 const { produceEpisode, OUT_ROOT } = require("./src/pipeline");
+const { findCoverPhoto, download } = require("./src/stock");
 
 const PORT = process.env.PORT || 5173;
 const ROOT = __dirname;
@@ -107,6 +108,30 @@ function saveSeries(series) {
   const list = readJson(SERIES_FILE, []).filter(s => s.id !== series.id);
   list.unshift(series);
   writeJson(SERIES_FILE, list);
+}
+
+// Hikâyeye türe uygun dikey kapak fotoğrafı bulur ve kaydeder
+const GENRE_COVER_Q = {
+  "Korku ve Gerilim": "dark horror cinematic night",
+  "Gizem": "mystery fog cinematic",
+  "Bilim Kurgu": "sci-fi futuristic neon city",
+  "Karanlık Fantastik": "dark fantasy epic castle",
+};
+async function saveSeriesCover(s, k) {
+  const covDir = path.join(OUT_ROOT, "covers");
+  fs.mkdirSync(covDir, { recursive: true });
+  const url = await findCoverPhoto({
+    pixabayKey: k.pixabay, pexelsKey: k.pexels,
+    queries: [GENRE_COVER_Q[s.genre] || null, (s.world_card_en || "").split(/\s+/).slice(0, 5).join(" ")],
+  });
+  if (!url) return false;
+  const name = s.id + "-" + Date.now() + ".jpg";
+  await download(url, path.join(covDir, name));
+  for (const f of fs.readdirSync(covDir)) {
+    if (f.startsWith(s.id + "-") && f !== name) try { fs.unlinkSync(path.join(covDir, f)); } catch {}
+  }
+  s.cover = "covers/" + name;
+  return true;
 }
 
 async function api(req, res, url) {
@@ -237,6 +262,8 @@ async function api(req, res, url) {
         });
         series.id = crypto.randomBytes(8).toString("hex");
         series.active = true; series.approved = false;
+        j.progress("Kapak fotoğrafı bulunuyor", 88);
+        try { await saveSeriesCover(series, k); } catch {}
         series.createdAt = new Date().toISOString();
         const old = readJson(SERIES_FILE, []);
         old.forEach(s => s.active = false);
@@ -247,6 +274,18 @@ async function api(req, res, url) {
       } catch (e) { j.error = e.message; finishJob(j); }
     })();
     return send(res, 200, { jobId: j.id });
+  }
+
+  if (p === "/api/series/cover" && req.method === "POST") {
+    const b = await body(req);
+    const list = readJson(SERIES_FILE, []);
+    const s = list.find(x => x.id === b.seriesId);
+    if (!s) return send(res, 404, { error: "Seri bulunamadı" });
+    const k = keys();
+    const ok = await saveSeriesCover(s, k).catch(() => false);
+    if (!ok) return send(res, 400, { error: "Kapak fotoğrafı bulunamadı — Pixabay/Pexels anahtarı gerekli." });
+    writeJson(SERIES_FILE, list);
+    return send(res, 200, { cover: s.cover });
   }
 
   if (p === "/api/series/approve" && req.method === "POST") {

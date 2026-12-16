@@ -334,21 +334,28 @@ async function saveSettingsNow() {
 let allSeries = [];
 let openSeriesId = null;
 
-function seriesCardEl(s) {
+function coverSrc(s) {
+  return s?.cover ? "/media/" + s.cover : "assets/" + (GENRE_COVERS[s?.genre] || "mystery") + ".jpg";
+}
+
+function posterCardHtml(s, sel, onClick) {
   const done = s.episodes.filter(e => e.file).length;
   const pct = Math.round(done / s.episodes.length * 100);
-  const cover = epCover(s);
-  return `<div class="series-card" style="padding:0;overflow:hidden" onclick="openSeries('${s.id}')">
-    <div style="position:relative;height:100px">
-      <img src="assets/${cover}.jpg" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.style.display='none'">
-      <div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(13,13,15,.95))"></div>
-      <b style="position:absolute;left:13px;bottom:9px;right:13px;font-size:13.5px;font-weight:650;text-shadow:0 1px 6px rgba(0,0,0,.8);line-height:1.3">${s.name}</b>
-    </div>
-    <div style="padding:11px 13px 13px">
-      <p class="sub" style="font-size:11.5px;margin-top:0">${s.genre} · ${done}/${s.episodes.length} bölüm üretildi</p>
-      <div class="bar" style="margin-top:8px"><div style="width:${pct}%"></div></div>
+  return `<div class="series-card poster${sel ? " sel" : ""}" onclick="${onClick}">
+    <div class="poster-img">
+      <img src="${coverSrc(s)}" alt="" onerror="this.style.display='none'">
+      <span class="poster-genre">${s.genre || "Hikâye"}</span>
+      <div class="poster-bottom">
+        <b>${s.name}</b>
+        <span class="peps">${done}/${s.episodes.length} bölüm üretildi</span>
+        <div class="bar"><div style="width:${pct}%"></div></div>
+      </div>
     </div>
   </div>`;
+}
+
+function seriesCardEl(s) {
+  return posterCardHtml(s, false, `openSeries('${s.id}')`);
 }
 function renderSeriesGrid() {
   const grid = $("seriesGrid");
@@ -371,6 +378,8 @@ function renderDetail() {
   if (!s) return;
   $("sdName").textContent = s.name;
   $("sdMeta").textContent = `${s.genre} · ${s.episodes.length} bölüm · ~${s.episodeSeconds || 90} sn`;
+  const poster = $("sdPoster");
+  if (poster) { poster.src = coverSrc(s); poster.style.display = ""; poster.onerror = () => { poster.style.display = "none"; }; }
   const done = s.episodes.filter(e => e.file).length;
   $("sdCount").textContent = `${done}/${s.episodes.length}`;
   if (s.characters && s.characters.length) {
@@ -393,6 +402,23 @@ function epCover(s) {
   return covers[s.genre] || "mystery";
 }
 
+window.refreshCover = async () => {
+  const btn = $("sdCoverBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "Kapak aranıyor…"; }
+  try {
+    const r = await api("/api/series/cover", "POST", { seriesId: openSeriesId });
+    const s = allSeries.find(x => x.id === openSeriesId);
+    if (s && r.cover) s.cover = r.cover;
+    renderDetail();
+    renderSeriesGrid();
+    renderStudioSeries();
+    toast("Kapak güncellendi.");
+  } catch (e) {
+    toast("Kapak alınamadı: " + e.message, "err");
+  }
+  if (btn) { btn.disabled = false; btn.textContent = "Kapağı değiştir"; }
+};
+
 window.epGoPage = n => {
   const s = allSeries.find(x => x.id === openSeriesId);
   if (!s) return;
@@ -404,11 +430,11 @@ window.epGoPage = n => {
 function renderEpisodesPage(s, page) {
   const pages = Math.ceil(s.episodes.length / EP_PAGE_SIZE);
   const items = s.episodes.slice(page * EP_PAGE_SIZE, page * EP_PAGE_SIZE + EP_PAGE_SIZE);
-  const cover = epCover(s);
+  const cover = coverSrc(s);
   $("sdEpisodes").innerHTML = `<div style="display:flex;flex-direction:column;gap:14px">` + items.map(e => `
     <div style="background:#17181c;border:1px solid var(--line);border-radius:13px;overflow:hidden">
       <div style="position:relative;height:130px">
-        <img src="assets/${cover}.jpg" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.style.display='none'">
+        <img src="${cover}" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.style.display='none'">
         <div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 20%,rgba(10,10,14,.92))"></div>
         <div style="position:absolute;left:12px;bottom:9px;right:12px;display:flex;align-items:center;gap:9px">
           <span style="width:30px;height:30px;border-radius:8px;background:var(--accent);color:#001018;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0">${e.number}</span>
@@ -745,14 +771,12 @@ function renderHistory(history) {
   }
   for (const [name, arr] of storyMap) {
     const s = allSeries.find(x => x.name === name);
-    const cover = GENRE_COVERS[s?.genre] || "mystery";
     const cards = (liveInStory && prodLive.series === name ? [liveCardHtml()] : []).concat(arr.map(historyCardHtml));
-    out.push(hgroupHtml(name, arr.length, `<img src="assets/${cover}.jpg" onerror="this.style.display='none'" alt="">`, cards.join("")));
+    out.push(hgroupHtml(name, arr.length, `<img src="${coverSrc(s)}" onerror="this.style.display='none'" alt="">`, cards.join("")));
   }
   if (liveOk && prodLive.kind === "series" && !storyMap.has(prodLive.series)) {
     const s = allSeries.find(x => x.name === prodLive.series);
-    const cover = GENRE_COVERS[s?.genre] || "mystery";
-    out.push(hgroupHtml(prodLive.series || "Hikâye", 0, `<img src="assets/${cover}.jpg" onerror="this.style.display='none'" alt="">`, liveCardHtml()));
+    out.push(hgroupHtml(prodLive.series || "Hikâye", 0, `<img src="${coverSrc(s)}" onerror="this.style.display='none'" alt="">`, liveCardHtml()));
   }
 
   box.innerHTML = out.length
@@ -823,19 +847,8 @@ function renderStudioSeries() {
     box.innerHTML = '<p class="sub">Henüz hikâye yok — "Yeni hikâye" ile başla.</p>';
     return;
   }
-  box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px">` + allSeries.map(s => {
-    const done = s.episodes.filter(e => e.file).length;
-    const pct = Math.round(done / s.episodes.length * 100);
-    const cover = GENRE_COVERS[s.genre] || "mystery";
-    return `<div class="vcard${s.active ? " sel" : ""}" style="flex:none" onclick="activateSeries('${s.id}')">
-      <img src="assets/${cover}.jpg" alt="" onerror="this.style.display='none'">
-      <div class="cap">
-        <b style="font-size:12px">${s.name}</b>
-        <span>${done}/${s.episodes.length} bölüm · %${pct}</span>
-        <div style="margin-top:7px;height:4px;border-radius:2px;background:#26282e"><div style="height:100%;width:${pct}%;border-radius:2px;background:var(--accent)"></div></div>
-      </div>
-    </div>`;
-  }).join("") + `</div>`;
+  box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:13px">` +
+    allSeries.map(s => posterCardHtml(s, s.active, `activateSeries('${s.id}')`)).join("") + `</div>`;
 }
 
 function updateProduceHint(series) {

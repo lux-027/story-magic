@@ -191,6 +191,23 @@ body.mode-series .single-only{display:none}
 .series-card:hover{transform:translateY(-3px);border-color:var(--line-hover);box-shadow:var(--shadow)}
 .series-card .bar{margin-top:12px;height:5px;border-radius:3px;background:#26282e}
 .series-card .bar div{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent-dark),var(--accent))}
+/* ---- Poster kartlar (Netflix tarzı) ---- */
+.series-card.poster{padding:0;overflow:hidden}
+.series-card.poster .poster-img{position:relative;aspect-ratio:2/3;background:#14151a}
+.series-card.poster .poster-img>img{width:100%;height:100%;object-fit:cover;display:block}
+.series-card.poster .poster-img::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(10,10,14,.12) 35%,rgba(10,10,14,.55) 65%,rgba(10,10,14,.96))}
+.series-card.poster.sel{outline:2.5px solid var(--accent);outline-offset:-1px;box-shadow:0 0 22px rgba(76,194,255,.28)}
+.poster-genre{position:absolute;top:10px;left:10px;z-index:2;font-size:9px;font-weight:750;letter-spacing:.8px;
+  text-transform:uppercase;background:rgba(8,8,11,.62);backdrop-filter:blur(6px);padding:4px 10px;border-radius:8px;color:#d3d8e0}
+.poster-bottom{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:12px 13px 13px}
+.poster-bottom b{display:block;font-size:14px;font-weight:700;line-height:1.3;text-shadow:0 1px 8px rgba(0,0,0,.95)}
+.poster-bottom .peps{font-size:11px;color:#b9bec9;margin-top:3px;display:block}
+.poster-bottom .bar{margin-top:9px;height:4px;background:rgba(255,255,255,.14)}
+/* ---- Seri detay afişi ---- */
+.sd-poster{width:118px;aspect-ratio:2/3;object-fit:cover;border-radius:13px;border:1px solid var(--line);flex-shrink:0;
+  box-shadow:0 10px 28px rgba(0,0,0,.5);background:#14151a}
+.sd-cover-btn{font-size:11.5px;padding:6px 12px;margin-top:10px}
 /* ---- Üretim durumu (yüklenme paneli) ---- */
 #prodOverlay{position:fixed;inset:0;background:rgba(8,8,10,.72);backdrop-filter:blur(6px);z-index:60;
   display:none;align-items:center;justify-content:center;animation:fadeIn .2s ease}
@@ -394,17 +411,19 @@ a{color:var(--accent)}
       <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20V4H6.5A2.5 2.5 0 004 6.5z"/><path d="M9 8h7M9 11.5h5"/></svg></div>
       <div><h2>Hikâyelerim</h2><p>Oluşturduğun seriler — yönetmek için kartına tıkla.</p></div>
     </div>
-    <div id="seriesGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:13px;margin-top:8px"><p class="sub">Henüz hikâye yok — yukarıdan ilk serini oluştur.</p></div>
+    <div id="seriesGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:15px;margin-top:8px"><p class="sub">Henüz hikâye yok — yukarıdan ilk serini oluştur.</p></div>
   </div>
 
   <!-- HİKÂYE DETAY -->
   <div id="seriesDetail" style="display:none">
     <button class="btn-secondary" id="backToSeries" style="margin-bottom:14px">← Hikâyelere dön</button>
     <div class="hero" style="margin-top:0">
+      <img class="sd-poster" id="sdPoster" alt="">
       <div>
         <span class="status" id="sdStatus">AKTİF</span>
         <h2 style="margin-top:8px" id="sdName">—</h2>
         <p id="sdMeta">—</p>
+        <button class="btn-secondary sd-cover-btn" id="sdCoverBtn" onclick="refreshCover()">Kapağı değiştir</button>
       </div>
       <div class="bignum" id="sdCount">0/0</div>
     </div>
