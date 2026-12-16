@@ -12,14 +12,28 @@ const VID_H = parseInt(process.env.VIDEO_H) || (ON_RENDER ? 1280 : 1920);
 const ENC_LIMIT = ["-threads", ON_RENDER ? "1" : "2"];
 const PRESET = ON_RENDER ? "ultrafast" : "veryfast";
 
+// Render free'de RSS 460MB'ı aşarsa çalışan ffmpeg'i öldür —
+// iş hata verir ama sunucu OOM'dan düşmez
+let activeProc = null;
+if (ON_RENDER) {
+  setInterval(() => {
+    if (activeProc && process.memoryUsage().rss > 460 * 1048576) {
+      logStage("RSS limiti aşıldı — ffmpeg öldürülüyor");
+      try { activeProc.kill("SIGKILL"); } catch {}
+    }
+  }, 4000).unref();
+}
+
 function run(args, timeoutMs = 300000, cwd = undefined) {
   return new Promise((resolve, reject) => {
     logStage("ffmpeg start: " + args.slice(-1)[0]);
-    execFile(ffmpeg, args, { timeout: timeoutMs, cwd, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
+    const p = execFile(ffmpeg, args, { timeout: timeoutMs, cwd, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
+      if (activeProc === p) activeProc = null;
       logStage("ffmpeg end: " + (err ? "FAIL " + err.message.slice(0, 80) : "ok"));
       if (err) reject(new Error("ffmpeg: " + (stderr || err.message).slice(-400)));
       else resolve(stdout);
     });
+    activeProc = p;
   });
 }
 
