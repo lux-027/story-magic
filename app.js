@@ -282,7 +282,10 @@ $("modeSeg")?.addEventListener("click", e => {
 });
 
 // ---------- Ayarlar: manuel kaydetme ----------
-const CAP_FONTS = { "Modern": "Segoe UI", "Güçlü": "Arial Black", "Sinematik": "Impact", "Temiz": "Trebuchet MS" };
+const CAP_FONTS = {
+  "Modern": "Segoe UI", "Güçlü": "Arial Black", "Sinematik": "Impact", "Temiz": "Trebuchet MS",
+  "Klasik": "Georgia", "El Yazısı": "Comic Sans MS", "Konsol": "Consolas", "Retro": "Courier New", "Yuvarlak": "Verdana",
+};
 const CAP_COLORS = { "Sarı": "#ffe500", "Beyaz": "#ffffff", "Yeşil": "#33ff66", "Turuncu": "#ff9900" };
 
 function collectSettings() {
@@ -297,23 +300,54 @@ function collectSettings() {
     madeForKids: $("setKids").value === "yes",
   };
 }
-// Ayar değişti — Kaydet butonunu aktif et; sunucuya yazma butona basılınca olur
+// Ayar değişti — Kaydet + Geri al butonları aktifleşir
 function saveSettings() {
   const b = $("settingsSaveBtn");
   if (b) b.disabled = false;
-  const h = $("settingsSaveHint");
-  if (h) h.textContent = "Kaydedilmemiş değişiklikler var — Kaydet'e bas.";
+  const r = $("settingsRevertBtn");
+  if (r) r.style.display = "";
 }
 ["setLang", "setRate", "setCapColor", "setCapFont", "setPrivacy", "setKids", "singleDurSel"].forEach(id => {
   $(id)?.addEventListener("change", () => { saveSettings(); updateCapPreview(); });
 });
 $("settingsSaveBtn")?.addEventListener("click", async () => {
   await saveSettingsNow();
+  savedFormSnapshot = snapshotForm();
   const b = $("settingsSaveBtn");
   if (b) b.disabled = true;
-  const h = $("settingsSaveHint");
-  if (h) h.textContent = "Ayarlar kaydedildi.";
+  const r = $("settingsRevertBtn");
+  if (r) r.style.display = "none";
   toast("Ayarlar kaydedildi");
+});
+// Geri al — son kaydedilen ayarlara döner, değişiklikler uygulanmaz
+let savedFormSnapshot = null;
+function snapshotForm() {
+  return {
+    language: $("setLang")?.value, rate: $("setRate")?.value, captionColor: $("setCapColor")?.value,
+    captionFont: $("setCapFont")?.value, privacy: $("setPrivacy")?.value, kids: $("setKids")?.value,
+    dur: $("singleDurSel")?.value,
+    category: selectedCardName("catStrip"), tone: selectedCardName("toneStrip"),
+  };
+}
+function restoreForm(s) {
+  if (!s) return;
+  if (s.language && $("setLang")) $("setLang").value = s.language;
+  if (s.rate && $("setRate")) $("setRate").value = s.rate;
+  if (s.captionColor && $("setCapColor")) $("setCapColor").value = s.captionColor;
+  if (s.captionFont && $("setCapFont")) $("setCapFont").value = s.captionFont;
+  if (s.privacy && $("setPrivacy")) $("setPrivacy").value = s.privacy;
+  if (s.kids && $("setKids")) $("setKids").value = s.kids;
+  if (s.dur && $("singleDurSel")) $("singleDurSel").value = s.dur;
+  if (s.category) selectCardByName("catStrip", s.category);
+  if (s.tone) selectCardByName("toneStrip", s.tone);
+  updateCapPreview();
+}
+$("settingsRevertBtn")?.addEventListener("click", () => {
+  restoreForm(savedFormSnapshot);
+  const b = $("settingsSaveBtn");
+  if (b) b.disabled = true;
+  $("settingsRevertBtn").style.display = "none";
+  toast("Değişiklikler geri alındı");
 });
 
 function updateCapPreview() {
@@ -334,6 +368,7 @@ function applySettings(st) {
   if (st.category) { selectCardByName("catStrip", st.category); if ($("studioCatSel")) $("studioCatSel").value = st.category; }
   if (st.tone) selectCardByName("toneStrip", st.tone);
   updateCapPreview();
+  savedFormSnapshot = snapshotForm();
 }
 function selectCardByName(stripId, name) {
   const el = $(stripId);

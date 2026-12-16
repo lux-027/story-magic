@@ -278,9 +278,19 @@ body.mode-series .single-only{display:none}
 @keyframes toastIn{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
 /* ---- Çeşitli ---- */
 .capprev{margin-top:14px;height:88px;border-radius:11px;border:1px solid var(--line);position:relative;overflow:hidden;
-  background:linear-gradient(160deg,#2c4a6b,#152238 55%,#0b1526);display:flex;align-items:center;justify-content:center}
-.capprev .mnt{position:absolute;bottom:0;left:0;right:0;height:30px;background:#0b1b3f;opacity:.9;
-  clip-path:polygon(0 100%,0 55%,14% 20%,30% 60%,47% 8%,65% 55%,80% 30%,100% 65%,100% 100%)}
+  display:flex;align-items:center;justify-content:center;
+  background:
+    radial-gradient(circle at 50% 96%, rgba(255,214,130,.95) 0 13px, rgba(255,166,77,.45) 34px, transparent 62px),
+    radial-gradient(ellipse 70% 60% at 50% 115%, rgba(224,120,80,.5), transparent 65%),
+    radial-gradient(circle at 16% 18%, rgba(255,255,255,.7) 0 1.2px, transparent 2px),
+    radial-gradient(circle at 30% 10%, rgba(255,255,255,.5) 0 1px, transparent 1.8px),
+    radial-gradient(circle at 82% 14%, rgba(255,255,255,.6) 0 1.1px, transparent 2px),
+    radial-gradient(circle at 68% 26%, rgba(255,255,255,.4) 0 .9px, transparent 1.6px),
+    linear-gradient(180deg,#0c1430 0%,#1c2c58 42%,#54385f 68%,#a35a54 100%)}
+.capprev::before{content:"";position:absolute;bottom:0;left:0;right:0;height:42px;background:#131f44;opacity:.8;
+  clip-path:polygon(0 100%,0 60%,10% 32%,24% 62%,36% 18%,50% 58%,64% 26%,78% 60%,90% 34%,100% 62%,100% 100%)}
+.capprev .mnt{position:absolute;bottom:0;left:0;right:0;height:26px;background:#0a1128;
+  clip-path:polygon(0 100%,0 55%,14% 18%,30% 62%,47% 6%,65% 58%,80% 28%,100% 66%,100% 100%)}
 .capprev b{position:relative;font-size:24px;letter-spacing:.5px;font-weight:900;text-transform:uppercase;
   text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,0 3px 8px rgba(0,0,0,.7)}
 .capprev .tag{position:absolute;top:7px;left:10px;font-size:9px;font-weight:600;color:rgba(255,255,255,.65);letter-spacing:1px}
@@ -402,13 +412,13 @@ a{color:var(--accent)}
         <div class="cardlabel">Altyazı rengi</div>
         <select class="fselect" id="setCapColor"><option selected>Sarı</option><option>Beyaz</option><option>Yeşil</option><option>Turuncu</option></select>
         <div class="cardlabel">Altyazı tipi</div>
-        <select class="fselect" id="setCapFont"><option selected>Modern</option><option>Güçlü</option><option>Sinematik</option><option>Temiz</option></select>
+        <select class="fselect" id="setCapFont"><option selected>Modern</option><option>Güçlü</option><option>Sinematik</option><option>Temiz</option><option>Klasik</option><option>El Yazısı</option><option>Konsol</option><option>Retro</option><option>Yuvarlak</option></select>
         <div class="capprev"><span class="mnt"></span><span class="tag">ÖNİZLEME</span><b id="capPrevText">MagicStory</b></div>
       </div>
     </div>
     <div class="actions" style="margin-top:16px;display:flex;align-items:center;gap:12px">
       <button class="btn-primary" id="settingsSaveBtn" disabled>Ayarları kaydet</button>
-      <span class="sub" id="settingsSaveHint" style="margin:0;font-size:12px"></span>
+      <button class="btn-secondary" id="settingsRevertBtn" style="display:none">Geri al</button>
     </div>
   </div>
 
