@@ -7,8 +7,8 @@
 <title>MagicStory — Otomatik Shorts Stüdyosu</title>
 <style>
 :root{
-  --bg:#0d0d0f; --layer:#141416; --card:#191a1e; --card-2:#1f2126;
-  --input:#202228; --line:#2b2d33; --line-hover:#43464e;
+  --bg:#202020; --layer:#1b1b1b; --card:#2b2b2b; --card-2:#333333;
+  --input:#363636; --line:#3d3d3d; --line-hover:#565656;
   --text:#f5f6f8; --muted:#9a9da6; --accent:#4cc2ff; --accent-dark:#0078d4;
   --accent2:#a78bfa; --accent2-dark:#7c5cd6;
   --ok:#3fb950; --warn:#d29922; --err:#f47067;
@@ -26,7 +26,7 @@ body{background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-d
 ::selection{background:rgba(76,194,255,.3)}
 /* ---- Üst bar ---- */
 header{height:58px;display:flex;align-items:center;gap:13px;padding:0 26px;position:sticky;top:0;z-index:40;
-  background:rgba(13,13,15,.78);backdrop-filter:blur(18px) saturate(1.4);border-bottom:1px solid var(--line)}
+  background:rgba(27,27,27,.8);backdrop-filter:blur(18px) saturate(1.4);border-bottom:1px solid var(--line)}
 header img{height:32px;border-radius:8px}
 header .brand{font-size:19px;font-weight:750;letter-spacing:.3px;
   background:linear-gradient(90deg,#4cc2ff,#b78cff,#ff7ad9,#4cc2ff);background-size:300% 100%;
@@ -72,7 +72,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.3px}
 .mode-seg button.active{background:linear-gradient(135deg,var(--accent-dark),var(--accent2-dark));color:#fff;box-shadow:0 2px 10px rgba(124,92,214,.35)}
 /* ---- Görsel kart listeleri ---- */
 .cardlabel{font-size:12px;font-weight:650;color:#c9ccd3;margin:18px 0 10px;letter-spacing:.6px;text-transform:uppercase;display:flex;align-items:center;gap:8px}
-.cardlabel .help{width:16px;height:16px;border-radius:50%;background:#2e3138;color:#aab;font-size:10px;
+.cardlabel .help{width:16px;height:16px;border-radius:50%;background:#3d3d3d;color:#aab;font-size:10px;
   display:inline-flex;align-items:center;justify-content:center;cursor:help;text-transform:none}
 .strip{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 14px;scrollbar-width:thin}
 .strip::-webkit-scrollbar{height:8px}
@@ -108,12 +108,12 @@ input::placeholder,textarea::placeholder{color:#5f626b}
 .btn-primary:disabled{opacity:.5;cursor:not-allowed;filter:none}
 .btn-secondary{display:inline-flex;align-items:center;gap:7px;background:var(--input);color:var(--text);border:1px solid var(--line);
   border-radius:var(--radius-sm);font-size:13px;font-weight:600;padding:9px 15px;cursor:pointer;transition:all .13s;text-decoration:none}
-.btn-secondary:hover{background:#2a2d33;border-color:var(--line-hover)}
+.btn-secondary:hover{background:#3d3d3d;border-color:var(--line-hover)}
 .btn-secondary:disabled{opacity:.5;cursor:not-allowed}
 .btn-danger{background:rgba(244,112,103,.12);color:var(--err);border-color:rgba(244,112,103,.3)}
 .btn-danger:hover{background:rgba(244,112,103,.2);border-color:rgba(244,112,103,.5)}
 /* ---- Alt navigasyon ---- */
-nav{position:fixed;top:58px;left:0;bottom:0;width:92px;background:rgba(11,11,13,.85);backdrop-filter:blur(20px) saturate(1.4);
+nav{position:fixed;top:58px;left:0;bottom:0;width:92px;background:rgba(20,20,20,.88);backdrop-filter:blur(20px) saturate(1.4);
   border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px;padding:10px 7px;z-index:40}
 nav button{background:none;border:none;color:var(--muted);font-size:11px;font-weight:550;width:100%;cursor:pointer;position:relative;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border-radius:11px;padding:11px 4px;transition:color .13s,background .13s}
@@ -137,11 +137,11 @@ nav button.active{color:var(--accent2)}
 .kpi b{display:block;font-size:26px;margin-top:8px;font-weight:700;letter-spacing:-.5px}
 .status{font-size:10.5px;font-weight:700;letter-spacing:.8px;padding:4px 10px;border-radius:20px;
   background:rgba(167,139,250,.13);color:#c4b0ff;border:1px solid rgba(167,139,250,.3)}
-.status.off{background:#2a2c31;color:#8b8e96;border-color:transparent}
+.status.off{background:#3a3a3a;color:#8b8e96;border-color:transparent}
 .status.ok{background:rgba(63,185,80,.14);color:#6fd98a;border-color:rgba(63,185,80,.3)}
 /* ---- Zamanlama ---- */
 .slot-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:8px}
-.slot{background:#17181c;border:1px solid var(--line);border-radius:11px;padding:14px}
+.slot{background:#262626;border:1px solid var(--line);border-radius:11px;padding:14px}
 .slot input{width:90px;font-size:19px;font-weight:650;background:transparent;border:none;border-bottom:1.5px solid var(--line);color:var(--text);padding:2px 0;margin:8px 0 6px}
 .slot input:focus{outline:none;border-bottom-color:var(--accent2)}
 .slot p{font-size:12px;color:var(--muted)}
@@ -178,8 +178,8 @@ nav button.active{color:var(--accent2)}
 /* ---- Canlı üretim kartı ---- */
 .hcard-live{border-color:rgba(167,139,250,.45)}
 .hcard-live .vwrap{height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;
-  background:radial-gradient(260px 130px at 50% 42%,rgba(167,139,250,.14),transparent 70%),#101014}
-.hcard-live .live-ring{width:46px;height:46px;border-radius:50%;border:4px solid #2a2d33;border-top-color:var(--accent2);animation:liveSpin 1s linear infinite}
+  background:radial-gradient(260px 130px at 50% 42%,rgba(167,139,250,.14),transparent 70%),#232323}
+.hcard-live .live-ring{width:46px;height:46px;border-radius:50%;border:4px solid #3d3d3d;border-top-color:var(--accent2);animation:liveSpin 1s linear infinite}
 .hcard-live .live-info{text-align:center}
 .hcard-live .live-info b{font-size:18px;display:block;letter-spacing:-.3px}
 .hcard-live .live-info span{font-size:11px;color:var(--muted)}
@@ -188,7 +188,7 @@ nav button.active{color:var(--accent2)}
 .series-only{display:none}
 body.mode-series .series-only{display:block}
 body.mode-series .single-only{display:none}
-.epcard{background:#17181c;border:1px solid var(--line);border-radius:12px;padding:15px 17px;margin-bottom:10px;display:flex;gap:15px}
+.epcard{background:#262626;border:1px solid var(--line);border-radius:12px;padding:15px 17px;margin-bottom:10px;display:flex;gap:15px}
 .epnum{width:44px;height:44px;border-radius:11px;background:rgba(167,139,250,.14);color:var(--accent2);
   font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .epcard b{font-size:13.5px}
@@ -197,11 +197,11 @@ body.mode-series .single-only{display:none}
 .series-card{cursor:pointer;background:linear-gradient(180deg,var(--card),var(--card-2));border:1px solid var(--line);
   border-radius:14px;padding:18px;transition:transform .15s,border-color .14s,box-shadow .15s}
 .series-card:hover{transform:translateY(-3px);border-color:var(--line-hover);box-shadow:var(--shadow)}
-.series-card .bar{margin-top:12px;height:5px;border-radius:3px;background:#26282e}
+.series-card .bar{margin-top:12px;height:5px;border-radius:3px;background:#3d3d3d}
 .series-card .bar div{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent-dark),var(--accent2))}
 /* ---- Poster kartlar (Netflix tarzı) ---- */
 .series-card.poster{padding:0;overflow:hidden}
-.series-card.poster .poster-img{position:relative;aspect-ratio:2/3;background:#14151a}
+.series-card.poster .poster-img{position:relative;aspect-ratio:2/3;background:#242424}
 .series-card.poster .poster-img>img{width:100%;height:100%;object-fit:cover;display:block}
 .series-card.poster .poster-img::after{content:"";position:absolute;inset:0;
   background:linear-gradient(180deg,rgba(10,10,14,.12) 35%,rgba(10,10,14,.55) 65%,rgba(10,10,14,.96))}
@@ -214,25 +214,25 @@ body.mode-series .single-only{display:none}
 .poster-bottom .bar{margin-top:9px;height:4px;background:rgba(255,255,255,.14)}
 /* ---- Seri detay afişi ---- */
 .sd-poster{width:118px;aspect-ratio:2/3;object-fit:cover;border-radius:13px;border:1px solid var(--line);flex-shrink:0;
-  box-shadow:0 10px 28px rgba(0,0,0,.5);background:#14151a}
+  box-shadow:0 10px 28px rgba(0,0,0,.5);background:#242424}
 .sd-cover-btn{font-size:11.5px;padding:6px 12px;margin-top:10px}
 /* ---- Üretim durumu (yüklenme paneli) ---- */
 #prodOverlay{position:fixed;inset:0;background:rgba(8,8,10,.72);backdrop-filter:blur(6px);z-index:60;
   display:none;align-items:center;justify-content:center;animation:fadeIn .2s ease}
 #prodOverlay.show{display:flex}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-.prod-card{background:linear-gradient(180deg,#1d1f24,#17181c);border:1px solid var(--line-hover);border-radius:18px;
+.prod-card{background:linear-gradient(180deg,#333333,#262626);border:1px solid var(--line-hover);border-radius:18px;
   padding:30px 34px;width:430px;max-width:92vw;box-shadow:0 24px 64px rgba(0,0,0,.6)}
 .prod-card h3{font-size:17px;font-weight:700}
 .prod-card .psub{font-size:12.5px;color:var(--muted);margin-top:4px}
 .prod-ring{display:flex;align-items:center;gap:18px;margin:20px 0 6px}
 .ring{width:64px;height:64px;flex-shrink:0}
 .ring circle{fill:none;stroke-width:5}
-.ring .bg{stroke:#2a2d33}
+.ring .bg{stroke:#3d3d3d}
 .ring .fg{stroke:var(--accent2);stroke-linecap:round;transition:stroke-dashoffset .5s ease;transform:rotate(-90deg);transform-origin:center}
 .ringpct{font-size:26px;font-weight:750;letter-spacing:-1px}
 .ringpct small{font-size:12px;color:var(--muted);font-weight:500;display:block;letter-spacing:0}
-.pbar{height:6px;border-radius:3px;background:#26282e;overflow:hidden;margin-top:8px}
+.pbar{height:6px;border-radius:3px;background:#3d3d3d;overflow:hidden;margin-top:8px}
 .pbar div{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent-dark),var(--accent2));transition:width .5s ease}
 .pavg{font-size:11.5px;color:var(--muted);margin-top:8px;min-height:14px}
 .psteps{margin-top:16px;display:flex;flex-direction:column;gap:9px}
@@ -259,7 +259,7 @@ body.mode-series .single-only{display:none}
 .amode{display:flex;align-items:center;gap:13px;width:100%;text-align:left;cursor:pointer;
   background:var(--input);border:1px solid var(--line);border-radius:12px;padding:13px 14px;color:var(--text);
   transition:border-color .15s,background .15s,transform .1s}
-.amode:hover{border-color:var(--accent2);background:#262932;transform:translateY(-1px)}
+.amode:hover{border-color:var(--accent2);background:#3d3d3d;transform:translateY(-1px)}
 .amode:active{transform:translateY(0)}
 .amode .am-ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;flex-shrink:0;
   background:rgba(76,194,255,.1);border:1px solid rgba(76,194,255,.25);color:var(--accent)}
@@ -271,9 +271,9 @@ body.mode-series .single-only{display:none}
   font-size:12.5px;cursor:pointer;border-radius:8px;transition:color .15s}
 .amode-cancel:hover{color:var(--text)}
 #toasts{position:fixed;bottom:22px;right:22px;z-index:70;display:flex;flex-direction:column;gap:10px}
-.toast{background:#22242a;border:1px solid var(--line-hover);border-radius:12px;padding:13px 18px;font-size:13px;
+.toast{background:#333333;border:1px solid var(--line-hover);border-radius:12px;padding:13px 18px;font-size:13px;
   box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:360px;animation:toastIn .25s cubic-bezier(.2,.9,.3,1.2);line-height:1.5}
-.toast.err{border-color:rgba(244,112,103,.5);background:#2a1c1c}
+.toast.err{border-color:rgba(244,112,103,.5);background:#3a2626}
 .toast.ok{border-color:rgba(63,185,80,.4)}
 @keyframes toastIn{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
 /* ---- Çeşitli ---- */
@@ -589,10 +589,10 @@ a{color:var(--accent)}
 
 <!-- Köşe mini üretim rozeti -->
 <div id="prodChip" style="position:fixed;bottom:22px;left:104px;z-index:55;display:none;align-items:center;gap:12px;
-  background:#22242a;border:1px solid var(--line-hover);border-radius:14px;padding:11px 16px;cursor:pointer;
+  background:#333333;border:1px solid var(--line-hover);border-radius:14px;padding:11px 16px;cursor:pointer;
   box-shadow:0 10px 30px rgba(0,0,0,.5)" onclick="prodMaximize()">
   <svg width="30" height="30" viewBox="0 0 64 64" style="flex-shrink:0">
-    <circle cx="32" cy="32" r="27" fill="none" stroke="#2a2d33" stroke-width="7"/>
+    <circle cx="32" cy="32" r="27" fill="none" stroke="#3d3d3d" stroke-width="7"/>
     <circle id="chipRing" cx="32" cy="32" r="27" fill="none" stroke="var(--accent2)" stroke-width="7" stroke-linecap="round"
       stroke-dasharray="169.6" stroke-dashoffset="169.6" transform="rotate(-90 32 32)"/>
   </svg>
