@@ -257,10 +257,9 @@ $("modeSeg")?.addEventListener("click", e => {
   document.body.className = "mode-" + b.dataset.mode;
 });
 
-// ---------- Ayarlar: otomatik kaydetme ----------
+// ---------- Ayarlar: manuel kaydetme ----------
 const CAP_FONTS = { "Modern": "Segoe UI", "Güçlü": "Arial Black", "Sinematik": "Impact", "Temiz": "Trebuchet MS" };
 const CAP_COLORS = { "Sarı": "#ffe500", "Beyaz": "#ffffff", "Yeşil": "#33ff66", "Turuncu": "#ff9900" };
-let settingsSaveTimer = null;
 
 function collectSettings() {
   return {
@@ -274,14 +273,23 @@ function collectSettings() {
     madeForKids: $("setKids").value === "yes",
   };
 }
+// Ayar değişti — Kaydet butonunu aktif et; sunucuya yazma butona basılınca olur
 function saveSettings() {
-  clearTimeout(settingsSaveTimer);
-  settingsSaveTimer = setTimeout(() => {
-    api("/api/settings", "POST", collectSettings()).catch(() => {});
-  }, 500);
+  const b = $("settingsSaveBtn");
+  if (b) b.disabled = false;
+  const h = $("settingsSaveHint");
+  if (h) h.textContent = "Kaydedilmemiş değişiklikler var — Kaydet'e bas.";
 }
-["setLang", "setRate", "setCapColor", "setCapFont", "setPrivacy", "setKids"].forEach(id => {
+["setLang", "setRate", "setCapColor", "setCapFont", "setPrivacy", "setKids", "singleDurSel"].forEach(id => {
   $(id)?.addEventListener("change", () => { saveSettings(); updateCapPreview(); });
+});
+$("settingsSaveBtn")?.addEventListener("click", async () => {
+  await saveSettingsNow();
+  const b = $("settingsSaveBtn");
+  if (b) b.disabled = true;
+  const h = $("settingsSaveHint");
+  if (h) h.textContent = "Ayarlar kaydedildi.";
+  toast("Ayarlar kaydedildi");
 });
 
 function updateCapPreview() {
