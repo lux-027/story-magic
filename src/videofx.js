@@ -3,15 +3,20 @@ const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
 const ffmpeg = require("ffmpeg-static");
+const { logStage } = require("./logger");
 
 // Bellek sınırlı ortamlar (Render free ~512MB) için ffmpeg'i kısıtla
-const VID_W = parseInt(process.env.VIDEO_W) || 1080;
-const VID_H = parseInt(process.env.VIDEO_H) || 1920;
-const ENC_LIMIT = ["-threads", "2"];
+const ON_RENDER = !!process.env.RENDER;
+const VID_W = parseInt(process.env.VIDEO_W) || (ON_RENDER ? 720 : 1080);
+const VID_H = parseInt(process.env.VIDEO_H) || (ON_RENDER ? 1280 : 1920);
+const ENC_LIMIT = ["-threads", ON_RENDER ? "1" : "2"];
+const PRESET = ON_RENDER ? "ultrafast" : "veryfast";
 
 function run(args, timeoutMs = 300000, cwd = undefined) {
   return new Promise((resolve, reject) => {
+    logStage("ffmpeg start: " + args.slice(-1)[0]);
     execFile(ffmpeg, args, { timeout: timeoutMs, cwd, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
+      logStage("ffmpeg end: " + (err ? "FAIL " + err.message.slice(0, 80) : "ok"));
       if (err) reject(new Error("ffmpeg: " + (stderr || err.message).slice(-400)));
       else resolve(stdout);
     });
@@ -36,7 +41,7 @@ async function normalizeClip(input, output, needSeconds) {
     "-y", "-stream_loop", "-1", "-i", input,
     "-t", needSeconds.toFixed(3),
     "-vf", `setpts=PTS/${speed.toFixed(4)},scale=${VID_W}:${VID_H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${VID_W}:${VID_H},fps=30,eq=saturation=1.06:contrast=1.03`,
-    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", ...ENC_LIMIT, "-c:a", "aac", "-b:a", "96k", output,
+    "-c:v", "libx264", "-preset", PRESET, "-crf", "20", "-pix_fmt", "yuv420p", ...ENC_LIMIT, "-c:a", "aac", "-b:a", "96k", output,
   ];
   await run(args);
   return output;
@@ -81,7 +86,7 @@ async function concatScenes(files, output) {
   try {
     await run(["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c:v", "copy", "-c:a", "copy", output]);
   } catch {
-    await run(["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", ...ENC_LIMIT, "-c:a", "aac", "-b:a", "160k", output]);
+    await run(["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c:v", "libx264", "-preset", PRESET, "-crf", "19", ...ENC_LIMIT, "-c:a", "aac", "-b:a", "160k", output]);
   }
   fs.unlinkSync(listPath);
   return output;
@@ -128,9 +133,9 @@ async function burnSubtitles(input, assContent, output) {
   await run([
     "-y", "-i", path.resolve(input),
     "-vf", `subtitles='${file}'`,
-    "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", ...ENC_LIMIT, "-c:a", "copy", outputName,
+    "-c:v", "libx264", "-preset", PRESET, "-crf", "19", ...ENC_LIMIT, "-c:a", "copy", outputName,
   ], 600000, path.dirname(assPath));
   return output;
 }
 
-module.exports = { run, probeDuration, normalizeClip, muxScene, concatScenes, buildAss, burnSubtitles, hasAudio, VID_W, VID_H };
+module.exports = { run, probeDuration, normalizeClip, muxScene, concatScenes, buildAss, burnSubtitles, hasAudio, VID_W, VID_H, PRESET, ENC_LIMIT };
