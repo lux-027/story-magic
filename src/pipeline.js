@@ -55,7 +55,7 @@ async function produceEpisode({ keys, series, episode, settings, job }) {
     } else {
       // klip bulunamazsa koyu atmosfer arka planı
       videoPath = path.join(dir, base + "-v.mp4");
-      await fx.run(["-y", "-f", "lavfi", "-i", `color=c=0x0a0f18:s=1080x1920:r=30`, "-t", dur.toFixed(3), "-c:v", "libx264", "-preset", "veryfast", videoPath]);
+      await fx.run(["-y", "-f", "lavfi", "-i", `color=c=0x0a0f18:s=${fx.VID_W}x${fx.VID_H}:r=30`, "-t", dur.toFixed(3), "-c:v", "libx264", "-preset", "veryfast", "-threads", "2", videoPath]);
     }
 
     const muxed = path.join(dir, base + ".mp4");

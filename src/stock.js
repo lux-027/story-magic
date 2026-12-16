@@ -55,8 +55,10 @@ async function findClip({ pixabayKey, pexelsKey, query, altQuery, minDuration })
 async function download(url, outPath) {
   const res = await fetch(url, { signal: AbortSignal.timeout(120000) });
   if (!res.ok) throw new Error("İndirme " + res.status);
-  const buf = Buffer.from(await res.arrayBuffer());
-  require("fs").writeFileSync(outPath, buf);
+  const fs = require("fs");
+  const { Readable } = require("stream");
+  const { pipeline } = require("stream/promises");
+  await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(outPath));
   return outPath;
 }
 

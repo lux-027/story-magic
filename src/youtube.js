@@ -100,9 +100,10 @@ async function uploadVideo({ file, title, description, tags, privacy, madeForKid
   });
   if (!init.ok) throw new Error("Yükleme başlatılamadı: " + (await init.text()).slice(0, 200));
   const uploadUrl = init.headers.get("location");
-  const buf = fs.readFileSync(file);
+  const size = fs.statSync(file).size;
   const up = await fetch(uploadUrl, {
-    method: "PUT", headers: { "Content-Type": "video/mp4", "Content-Length": String(buf.length) }, body: buf,
+    method: "PUT", headers: { "Content-Type": "video/mp4", "Content-Length": String(size) },
+    body: fs.createReadStream(file), duplex: "half",
   });
   const data = await up.json().catch(() => ({}));
   if (!up.ok) throw new Error("Yükleme başarısız: " + (data.error?.message || up.status));

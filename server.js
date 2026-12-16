@@ -64,6 +64,20 @@ function avgProductionMs() {
   } catch { return null; }
 }
 
+// Aynı anda tek üretim — bellek sınırını korumak için (30 dk'dan eski yarım işler sayılmaz)
+function productionBusy() {
+  try {
+    const cutoff = Date.now() - 30 * 60 * 1000;
+    return fs.readdirSync(JOBS_DIR).some(f => {
+      try {
+        const fp = path.join(JOBS_DIR, f);
+        const j = JSON.parse(fs.readFileSync(fp, "utf8"));
+        return j && !j.done && fs.statSync(fp).mtimeMs > cutoff;
+      } catch { return false; }
+    });
+  } catch { return false; }
+}
+
 function body(req) {
   return new Promise(resolve => {
     let b = "";
@@ -264,6 +278,7 @@ async function api(req, res, url) {
     const epNum = b.number || (s.episodes.find(e => !e.file)?.number);
     const episode = s.episodes.find(e => e.number === epNum);
     if (!episode) return send(res, 400, { error: "Bölüm bulunamadı" });
+    if (productionBusy()) return send(res, 409, { error: "Zaten bir üretim sürüyor — bitince tekrar dene." });
     const j = makeJob();
     const settings = { language: "tr", captions: true, ...readJson(SETTINGS_FILE, {}), extraInstruction: b.instruction || "" };
     (async () => {
@@ -286,6 +301,7 @@ async function api(req, res, url) {
     const k = keys();
     if (!k.gemini) return send(res, 400, { error: "Gemini API anahtarı eksik." });
     if (!k.pixabay && !k.pexels) return send(res, 400, { error: "Pixabay veya Pexels anahtarı gerekli." });
+    if (productionBusy()) return send(res, 409, { error: "Zaten bir üretim sürüyor — bitince tekrar dene." });
     const j = makeJob();
     const settings = { language: "tr", captions: true, ...readJson(SETTINGS_FILE, {}) };
     (async () => {
@@ -370,6 +386,7 @@ setInterval(async () => {
   if (!ep) return;
   const k = keys();
   if (!k.gemini || (!k.pixabay && !k.pexels)) return;
+  if (productionBusy()) return;
   const j = makeJob();
   try {
     const result = await produceEpisode({ keys: k, series: s, episode: ep, settings: { language: "tr", captions: true, ...readJson(SETTINGS_FILE, {}) }, job: j });
