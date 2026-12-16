@@ -218,7 +218,10 @@ Story concept: ${series.concept}
 Visual style (use verbatim): ${series.visual_style_en}
 The image MUST capture this specific story's premise — like a real streaming-service poster.
 Dramatic lighting, film-poster composition, high detail, moody atmosphere.
-NO text, NO letters, NO logos, NO watermark. Vertical 9:16 orientation.`;
+IMPORTANT: render the exact title "${series.name}" visibly IN the artwork — integrated naturally into the scene
+(written on an object, engraved, handwritten, printed, painted — whatever fits this story's theme).
+Spell it EXACTLY as given, in its original language. Only the title text; no other letters, logos or watermarks.
+Vertical 9:16 orientation.`;
   const models = ["gemini-2.5-flash-image", "gemini-2.0-flash-exp-image-generation"];
   let lastErr;
   for (const model of models) {

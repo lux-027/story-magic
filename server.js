@@ -7,6 +7,7 @@ const yt = require("./src/youtube");
 const { createWorldBible, createSingleScenes, generateCoverImage, generateJson, continueSeries } = require("./src/gemini");
 const { produceEpisode, OUT_ROOT } = require("./src/pipeline");
 const { findCoverPhoto, download } = require("./src/stock");
+const { stampCoverTitle } = require("./src/videofx");
 
 const PORT = process.env.PORT || 5173;
 const ROOT = __dirname;
@@ -182,7 +183,9 @@ Return ONLY JSON: {"cover_query_en":""}`);
   });
   if (!url) return false;
   const name = s.id + "-" + Date.now() + ".jpg";
-  await download(url, path.join(covDir, name));
+  const file = path.join(covDir, name);
+  await download(url, file);
+  await stampCoverTitle(file, s.name);
   return setCover(name);
 }
 

@@ -151,4 +151,44 @@ async function burnSubtitles(input, assContent, output) {
   return output;
 }
 
-module.exports = { run, probeDuration, normalizeClip, muxScene, concatScenes, buildAss, burnSubtitles, hasAudio, VID_W, VID_H, PRESET, ENC_LIMIT };
+// Stok kapak fotoğrafına film-afişi tarzı seri ismi damgalar
+// (AI kapakta isim görselin içinde üretiliyor; bu, stok yedeği için)
+async function stampCoverTitle(imgPath, title) {
+  const safeTitle = (title || "").toLocaleUpperCase("tr").replace(/[{}\\]/g, "").trim();
+  if (!safeTitle) return imgPath;
+  const dir = path.dirname(imgPath);
+  const assPath = imgPath + ".ass";
+  const outPath = imgPath + ".titled.jpg";
+  const ass = `[Script Info]
+ScriptType: v4.00+
+PlayResX: 720
+PlayResY: 1280
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Tag,Arial,24,&H00C8C8C8,&H000000FF,&H90000000,&H80000000,-1,0,0,0,100,100,6,0,1,1.2,0.8,2,60,60,225,1
+Style: Main,Georgia,62,&H00FFFFFF,&H000000FF,&H90000000,&H80000000,-1,0,0,0,100,100,3,0,1,3.2,1.6,2,50,50,140,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:10.00,Tag,,0,0,0,,MAGICSTORY ÖZGÜN DİZİSİ
+Dialogue: 0,0:00:00.00,0:00:10.00,Main,,0,0,0,,${safeTitle}
+`;
+  fs.writeFileSync(assPath, ass, "utf8");
+  try {
+    await run([
+      "-y", "-i", path.resolve(imgPath),
+      "-vf", `drawbox=x=0:y=ih-ih/4:w=iw:h=ih/4:color=black@0.32:t=fill,subtitles='${path.basename(assPath)}'`,
+      "-q:v", "3", path.basename(outPath),
+    ], 120000, dir);
+    fs.unlinkSync(assPath);
+    fs.renameSync(outPath, imgPath);
+  } catch (e) {
+    logStage("kapak yazısı basılamadı: " + e.message.slice(0, 120));
+    try { fs.unlinkSync(assPath); } catch {}
+    try { fs.unlinkSync(outPath); } catch {}
+  }
+  return imgPath;
+}
+
+module.exports = { run, probeDuration, normalizeClip, muxScene, concatScenes, buildAss, burnSubtitles, hasAudio, stampCoverTitle, VID_W, VID_H, PRESET, ENC_LIMIT };
