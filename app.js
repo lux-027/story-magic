@@ -589,7 +589,7 @@ function readSlotInputs() {
 
 async function loadSched() {
   if (schedDirty) {
-    try { const sc2 = await api("/api/schedule"); updateAutoUI(sc2.enabled, sc2.times); } catch {}
+    try { const sc2 = await api("/api/schedule"); updateAutoUI(sc2.enabled, sc2.times, sc2.mode); } catch {}
     return;
   }
   try {
@@ -599,11 +599,11 @@ async function loadSched() {
     $("schedCount").value = String(count);
     if (sc.days) $("schedDays").value = sc.days;
     renderSlots(count, savedTimes);
-    updateAutoUI(sc.enabled, sc.times);
+    updateAutoUI(sc.enabled, sc.times, sc.mode);
     setTimeout(() => setSchedDirty(false), 0);
   } catch {}
 }
-function updateAutoUI(enabled, times) {
+function updateAutoUI(enabled, times, mode) {
   const b = $("autoBtn");
   const st = $("autoStatus");
   if (b) b.textContent = enabled ? "Otomatiği durdur" : "Otomatiği başlat";
@@ -612,10 +612,11 @@ function updateAutoUI(enabled, times) {
     st.classList.toggle("ok", !!enabled);
     st.classList.toggle("off", !enabled);
   }
+  const kind = mode === "single" ? "tekli video" : "sıradaki bölüm";
   const desc = $("autoDesc");
   if (desc) desc.textContent = enabled
-    ? `Açık — ${(times || []).join(" ve ")} saatlerinde sıradaki bölüm üretilecek.`
-    : "Açıkken, Zamanlama sayfasındaki saatlerde sıradaki bölüm kendiliğinden üretilir.";
+    ? `Açık — ${(times || []).join(" ve ")} saatlerinde ${kind} üretilecek.`
+    : "Açıkken, Zamanlama sayfasındaki saatlerde seçtiğin içerik kendiliğinden üretilir.";
   const next = nextSlot(times || []);
   if ($("kpiNext")) $("kpiNext").textContent = enabled && next ? next : "—";
 }
@@ -656,14 +657,29 @@ $("schedSaveBtn")?.addEventListener("click", async () => {
   fl.style.opacity = "1";
   setTimeout(() => fl.style.opacity = "0", 2200);
   const sc = await api("/api/schedule");
-  updateAutoUI(sc.enabled, sc.times);
+  updateAutoUI(sc.enabled, sc.times, sc.mode);
 });
 $("autoBtn")?.addEventListener("click", async () => {
   const sc = await api("/api/schedule");
-  await api("/api/schedule", "POST", { enabled: !sc.enabled });
-  const updated = await api("/api/schedule");
-  updateAutoUI(updated.enabled, updated.times);
-  toast(updated.enabled ? "Otomatik üretim açıldı — saatleri Zamanlama sayfasında görebilirsin." : "Otomatik üretim durduruldu.");
+  if (sc.enabled) {
+    await api("/api/schedule", "POST", { enabled: false });
+    updateAutoUI(false, sc.times, sc.mode);
+    toast("Otomatik üretim durduruldu.");
+    return;
+  }
+  $("autoModal").classList.add("open");
+});
+$("autoModalClose")?.addEventListener("click", () => $("autoModal").classList.remove("open"));
+$("autoModal")?.addEventListener("click", e => { if (e.target.id === "autoModal") e.target.classList.remove("open"); });
+document.querySelectorAll("#autoModal [data-amode]").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    $("autoModal").classList.remove("open");
+    const mode = btn.dataset.amode;
+    await api("/api/schedule", "POST", { enabled: true, mode });
+    const updated = await api("/api/schedule");
+    updateAutoUI(updated.enabled, updated.times, updated.mode);
+    toast(mode === "single" ? "Otomatik üretim açıldı — saatlerde tekli video üretilecek." : "Otomatik üretim açıldı — saatlerde sıradaki bölüm üretilecek.");
+  });
 });
 
 // ---------- YouTube ----------
@@ -942,6 +958,26 @@ async function loadState() {
   } catch {}
 }
 
+// Sekme kapatılıp açılırsa devam eden üretimi geri yükle
+async function resumeActiveJob() {
+  try {
+    const { job } = await api("/api/jobs/active");
+    if (!job) return;
+    prodLive = { kind: job.kind === "episode" ? "series" : job.kind, title: job.title, series: job.series };
+    prodShow(job.title || "Üretim sürüyor");
+    prodUpdate(job.pct || 0, job.stage);
+    await pollJob(job.id);
+    toast(`Üretim tamamlandı: ${job.title}`);
+    loadState();
+  } catch (e) {
+    if (!e.cancelled) toast(e.message || "Üretim hatası", "err");
+  } finally {
+    prodLive = null;
+    prodHide();
+  }
+}
+
 loadState();
 loadSched();
+resumeActiveJob();
 setInterval(loadSched, 60000);

@@ -52,10 +52,11 @@ for (const f of fs.readdirSync(JOBS_DIR)) {
   } catch {}
 }
 
-function makeJob() {
+function makeJob(meta = {}) {
   const id = crypto.randomBytes(6).toString("hex");
   const j = {
     id, stage: "Başlatılıyor", pct: 0, done: false, error: null, result: null, startedAt: Date.now(),
+    kind: meta.kind || "job", title: meta.title || "Üretim", series: meta.series || "",
     progress(stage, pct) { this.stage = stage; this.pct = pct; writeJob(this); },
     isCancelled() { const cur = readJob(id); return !!(cur && cur.cancel); },
   };
@@ -192,6 +193,21 @@ async function api(req, res, url) {
     return send(res, 200, { ok: true });
   }
 
+  // Sekme kapatılıp açılınca devam eden üretimi geri bulmak için
+  if (p === "/api/jobs/active" && req.method === "GET") {
+    let job = null;
+    try {
+      const files = fs.readdirSync(JOBS_DIR).filter(f => f.endsWith(".json"))
+        .map(f => ({ f, m: fs.statSync(path.join(JOBS_DIR, f)).mtimeMs }))
+        .sort((a, b) => b.m - a.m);
+      for (const x of files) {
+        const j = readJob(x.f.replace(/\.json$/, ""));
+        if (j && !j.done) { job = { id: j.id, kind: j.kind, title: j.title, series: j.series, pct: j.pct, stage: j.stage }; break; }
+      }
+    } catch {}
+    return send(res, 200, { job });
+  }
+
   if (p === "/api/jobs/cancel" && req.method === "POST") {
     const b = await body(req);
     const j = readJob(b.jobId);
@@ -276,7 +292,7 @@ async function api(req, res, url) {
     const b = await body(req);
     const k = keys();
     if (!k.gemini) return send(res, 400, { error: "Önce Ayarlar'dan Gemini API anahtarını kaydet." });
-    const j = makeJob();
+    const j = makeJob({ kind: "plan", title: "Hikâye planı" });
     (async () => {
       try {
         j.progress("Evren ve karakter kartı oluşturuluyor", 20);
@@ -344,7 +360,7 @@ async function api(req, res, url) {
     const episode = s.episodes.find(e => e.number === epNum);
     if (!episode) return send(res, 400, { error: "Bölüm bulunamadı" });
     if (productionBusy()) return send(res, 409, { error: "Zaten bir üretim sürüyor — bitince tekrar dene." });
-    const j = makeJob();
+    const j = makeJob({ kind: "episode", title: `${s.name} — Bölüm ${epNum}`, series: s.name });
     const settings = { language: "tr", captions: true, ...readJson(SETTINGS_FILE, {}), extraInstruction: b.instruction || "" };
     (async () => {
       try {
@@ -367,25 +383,8 @@ async function api(req, res, url) {
     if (!k.gemini) return send(res, 400, { error: "Gemini API anahtarı eksik." });
     if (!k.pixabay && !k.pexels) return send(res, 400, { error: "Pixabay veya Pexels anahtarı gerekli." });
     if (productionBusy()) return send(res, 409, { error: "Zaten bir üretim sürüyor — bitince tekrar dene." });
-    const j = makeJob();
-    const settings = { language: "tr", captions: true, ...readJson(SETTINGS_FILE, {}) };
-    (async () => {
-      try {
-        j.progress("Senaryo yazılıyor", 5);
-        const scenes = await createSingleScenes(k.gemini, {
-          category: b.category || "İlginç Bilgiler", tone: b.tone || "Otomatik",
-          seconds: b.seconds || 45, idea: b.idea || "", language: settings.language,
-        });
-        const series = { id: "single-" + j.id, name: scenes.title.replace(/[^\wçğıöşüÇĞİÖŞÜ -]/g, "").slice(0, 30) || "Tekli Video", genre: b.category, episodes: [{ number: 1 }] };
-        settings.singleScenes = scenes;
-        const result = await produceEpisode({ keys: k, series, episode: series.episodes[0], settings, job: j });
-        const hist = readJson(HISTORY_FILE, []);
-        hist.unshift({ ...result, series: "Tekli video", episode: 0, date: new Date().toISOString(), uploaded: false, durationMs: Date.now() - j.startedAt });
-        writeJson(HISTORY_FILE, hist.slice(0, 60));
-        j.result = result;
-      } catch (e) { j.error = e.message; }
-      finishJob(j);
-    })();
+    const j = makeJob({ kind: "single", title: "Tekli video" });
+    (async () => runSingleJob(j, k, b))();
     return send(res, 200, { jobId: j.id });
   }
 
@@ -394,7 +393,7 @@ async function api(req, res, url) {
     const hist = readJson(HISTORY_FILE, []);
     const item = hist.find(h => h.fileName === b.fileName);
     if (!item) return send(res, 400, { error: "Video bulunamadı" });
-    const j = makeJob();
+    const j = makeJob({ kind: "upload", title: "YouTube yükleme" });
     (async () => {
       try {
         j.progress("YouTube'a yükleniyor", 40);
@@ -438,6 +437,26 @@ async function api(req, res, url) {
 }
 
 
+// Tekli video üretim gövdesi — endpoint ve zamanlayıcı ortak kullanır
+async function runSingleJob(j, k, opts = {}) {
+  const settings = { language: "tr", captions: true, ...readJson(SETTINGS_FILE, {}) };
+  try {
+    j.progress("Senaryo yazılıyor", 5);
+    const scenes = await createSingleScenes(k.gemini, {
+      category: opts.category || settings.category || "İlginç Bilgiler", tone: opts.tone || "Otomatik",
+      seconds: opts.seconds || 45, idea: opts.idea || "", language: settings.language,
+    });
+    const series = { id: "single-" + j.id, name: scenes.title.replace(/[^\wçğıöşüÇĞİÖŞÜ -]/g, "").slice(0, 30) || "Tekli Video", genre: opts.category, episodes: [{ number: 1 }] };
+    settings.singleScenes = scenes;
+    const result = await produceEpisode({ keys: k, series, episode: series.episodes[0], settings, job: j });
+    const hist = readJson(HISTORY_FILE, []);
+    hist.unshift({ ...result, series: "Tekli video", episode: 0, date: new Date().toISOString(), uploaded: false, durationMs: Date.now() - j.startedAt });
+    writeJson(HISTORY_FILE, hist.slice(0, 60));
+    j.result = result;
+  } catch (e) { j.error = e.message; }
+  finishJob(j);
+}
+
 // ---------- Otomatik zamanlayıcı ----------
 const SCHED_FILE = path.join(DATA, "schedule.json");
 function loadSched() { return readJson(SCHED_FILE, { enabled: false, times: ["12:30", "19:30"] }); }
@@ -450,14 +469,19 @@ setInterval(async () => {
   const stamp = now.toDateString() + " " + hhmm;
   if (!sc.times.includes(hhmm) || schedRan.has(stamp)) return;
   schedRan.add(stamp);
+  const k = keys();
+  if (!k.gemini || (!k.pixabay && !k.pexels)) return;
+  if (productionBusy()) return;
+  if (sc.mode === "single") {
+    const j = makeJob({ kind: "single", title: "Tekli video" });
+    runSingleJob(j, k, {});
+    return;
+  }
   const s = activeSeries();
   if (!s || !s.approved) return;
   const ep = s.episodes.find(e => !e.file);
   if (!ep) return;
-  const k = keys();
-  if (!k.gemini || (!k.pixabay && !k.pexels)) return;
-  if (productionBusy()) return;
-  const j = makeJob();
+  const j = makeJob({ kind: "episode", title: `${s.name} — Bölüm ${ep.number}`, series: s.name });
   try {
     const result = await produceEpisode({ keys: k, series: s, episode: ep, settings: { language: "tr", captions: true, ...readJson(SETTINGS_FILE, {}) }, job: j });
     ep.file = result.fileName; ep.title = result.title; ep.status = "Üretildi";
