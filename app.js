@@ -525,6 +525,20 @@ document.querySelectorAll("#continueModal [data-cmode]").forEach(btn => btn.addE
   renderDetail();
 }));
 
+window.deleteSeries = async () => {
+  const s = allSeries.find(x => x.id === openSeriesId);
+  if (!s) return;
+  if (!(await confirmDialog(`"${s.name}" silinsin mi? Tüm bölümler, kapaklar ve videolar kalıcı olarak silinir.`, "Evet, sil"))) return;
+  try {
+    await api("/api/series/delete", "POST", { seriesId: s.id });
+    toast("Hikâye silindi.");
+    openSeriesId = null;
+    $("seriesDetail").style.display = "none";
+    document.querySelectorAll("#contentPage > .panel, #contentPage > .grid2, #contentPage > h1, #contentPage > .sub").forEach(el => el.style.display = "");
+    await refreshSeries();
+  } catch (e) { toast(e.message, "err"); }
+};
+
 window.epGoPage = n => {
   const s = allSeries.find(x => x.id === openSeriesId);
   if (!s) return;

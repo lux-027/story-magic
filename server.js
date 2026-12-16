@@ -445,6 +445,27 @@ async function api(req, res, url) {
     return send(res, 200, { jobId: j.id });
   }
 
+  // Seriyi ve tüm dosyalarını sil
+  if (p === "/api/series/delete" && req.method === "POST") {
+    const b = await body(req);
+    const list = readJson(SERIES_FILE, []);
+    const s = list.find(x => x.id === b.seriesId);
+    if (!s) return send(res, 404, { error: "Seri bulunamadı" });
+    if (productionBusy()) return send(res, 409, { error: "Üretim sürüyor — bitince tekrar dene." });
+    writeJson(SERIES_FILE, list.filter(x => x.id !== s.id));
+    // kapak, bölüm görselleri ve üretilmiş videoları temizle
+    try {
+      const covDir = path.join(ROOT, "assets", "covers");
+      for (const f of fs.readdirSync(covDir)) {
+        if (f.startsWith(s.id + "-") || f.startsWith("ep-" + s.id + "-")) fs.unlinkSync(path.join(covDir, f));
+      }
+    } catch {}
+    for (const e of s.episodes || []) {
+      if (e.file) try { fs.unlinkSync(path.join(OUT_ROOT, e.file)); } catch {}
+    }
+    return send(res, 200, { ok: true });
+  }
+
   if (p === "/api/series/cover" && req.method === "POST") {
     const b = await body(req);
     const list = readJson(SERIES_FILE, []);
