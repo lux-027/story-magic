@@ -1,0 +1,16 @@
+{
+ "zaman": "20:03:49",
+ "secici": "div.panel:nth-child(1) > div.strip:nth-child(5) > div.vcard:nth-child(6) > img:nth-child(1)",
+ "etiket": "img",
+ "metin": "",
+ "html": "<img src=\"assets/serious.png\" alt=\"Ciddi ve bilgilendirici\" class=\"pick-hover\">"
+}
+---
+{
+ "zaman": "20:03:53",
+ "secici": "div.panel:nth-child(1) > div.strip:nth-child(5) > div.vcard:nth-child(5) > img:nth-child(1)",
+ "etiket": "img",
+ "metin": "",
+ "html": "<img src=\"assets/energetic.png\" alt=\"Enerjik\" class=\"pick-hover\">"
+}
+---

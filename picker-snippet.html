@@ -1,0 +1,65 @@
+<!-- ÖĞE SEÇİCİ -->
+<style>
+#pickerBtn{position:fixed;bottom:84px;right:18px;z-index:9999;background:#1ed760;color:#000;border:none;
+  border-radius:22px;padding:11px 18px;font-size:13px;font-weight:700;cursor:pointer;
+  box-shadow:0 4px 14px rgba(0,0,0,.5);display:flex;align-items:center;gap:7px}
+#pickerBtn.armed{background:#ffa42b}
+.pick-hover{outline:2.5px solid #ffa42b !important;outline-offset:-1px;cursor:crosshair !important}
+body.picking *{cursor:crosshair !important}
+#pickToast{position:fixed;bottom:140px;right:18px;z-index:9999;background:#202020;border:1px solid #1ed760;
+  color:#fff;border-radius:10px;padding:9px 14px;font-size:12.5px;display:none}
+</style>
+<button id="pickerBtn">🎯 Öğe seç</button>
+<div id="pickToast">Kaydedildi ✔ Devin'e iletildi</div>
+<script>
+(function(){
+  const btn=document.getElementById('pickerBtn'), toast=document.getElementById('pickToast');
+  let armed=false, last=null;
+  function selectorOf(el){
+    if(el.id) return '#'+el.id;
+    const parts=[];
+    while(el && el!==document.body && parts.length<4){
+      let s=el.tagName.toLowerCase();
+      if(el.className && typeof el.className==='string'){const c=el.className.trim().split(/\s+/).filter(x=>x&&!x.startsWith('pick'))[0]; if(c) s+='.'+c;}
+      const idx=[...el.parentElement?.children||[]].indexOf(el)+1;
+      s+=`:nth-child(${idx})`; parts.unshift(s); el=el.parentElement;
+    }
+    return parts.join(' > ');
+  }
+  btn.addEventListener('click',e=>{
+    e.stopPropagation();
+    armed=!armed;
+    btn.classList.toggle('armed',armed);
+    btn.textContent=armed?'🎯 Seçim aktif — öğeye tıkla (Esc çıkış)':'🎯 Öğe seç';
+    document.body.classList.toggle('picking',armed);
+    if(!armed&&last){last.classList.remove('pick-hover');last=null;}
+  });
+  document.addEventListener('mousemove',e=>{
+    if(!armed)return;
+    if(last)last.classList.remove('pick-hover');
+    last=e.target;
+    if(last!==btn)last.classList.add('pick-hover');
+  },true);
+  document.addEventListener('click',e=>{
+    if(!armed||e.target===btn)return;
+    e.preventDefault();e.stopPropagation();
+    const el=e.target;
+    const info={
+      zaman:new Date().toLocaleTimeString('tr-TR'),
+      secici:selectorOf(el),
+      etiket:el.tagName.toLowerCase(),
+      metin:(el.innerText||'').slice(0,180),
+      html:el.outerHTML.slice(0,600)
+    };
+    fetch('/__pick',{method:'POST',body:JSON.stringify(info,null,1)}).catch(()=>{});
+    el.classList.remove('pick-hover');last=null;
+    armed=false;btn.classList.remove('armed');btn.textContent='🎯 Öğe seç';
+    document.body.classList.remove('picking');
+    toast.style.display='block';setTimeout(()=>toast.style.display='none',1800);
+  },true);
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&armed){armed=false;btn.classList.remove('armed');btn.textContent='🎯 Öğe seç';
+      document.body.classList.remove('picking');if(last)last.classList.remove('pick-hover');}
+  });
+})();
+</script>
