@@ -536,23 +536,16 @@ function renderEpisodesPage(s, page) {
   const pages = Math.ceil(s.episodes.length / EP_PAGE_SIZE);
   const items = s.episodes.slice(page * EP_PAGE_SIZE, page * EP_PAGE_SIZE + EP_PAGE_SIZE);
   const cover = coverSrc(s);
-  $("sdEpisodes").innerHTML = `<div style="display:flex;flex-direction:column;gap:14px">` + items.map(e => `
-    <div style="background:#17181c;border:1px solid var(--line);border-radius:13px;overflow:hidden">
-      <div style="position:relative;height:130px">
-        <img src="${cover}" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.style.display='none'">
-        <div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 20%,rgba(10,10,14,.92))"></div>
-        <div style="position:absolute;left:12px;bottom:9px;right:12px;display:flex;align-items:center;gap:9px">
-          <span style="width:30px;height:30px;border-radius:8px;background:var(--accent);color:#001018;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0">${e.number}</span>
-          <b style="font-size:13.5px;text-shadow:0 1px 6px rgba(0,0,0,.8)">${e.title || "Bölüm " + e.number}</b>
-        </div>
-        ${e.file ? '<span class="status ok" style="position:absolute;top:9px;right:9px">HAZIR</span>' : ""}
+  $("sdEpisodes").innerHTML = `<div style="display:flex;flex-direction:column;gap:11px">` + items.map(e => `
+    <div class="srow" style="cursor:default;flex-wrap:wrap;align-items:center">
+      <img class="srow-img" src="${cover}" alt="" onerror="this.style.display='none'">
+      <div class="srow-info">
+        <b><span class="srow-epnum">${e.number}</span>${e.title || "Bölüm " + e.number}</b>
+        <span style="white-space:normal">${e.summary || e.synopsis || ""}</span>
       </div>
-      <div style="padding:12px 14px">
-        <p style="font-size:12px;color:var(--muted);line-height:1.55;min-height:54px">${e.summary || e.synopsis || ""}</p>
-        ${e.file
-          ? `<video class="video-inline" controls preload="metadata" src="/media/${encodeURIComponent(e.file)}"></video>`
-          : `<button class="btn-primary" style="width:100%;justify-content:center;margin-top:4px;padding:8px;font-size:12.5px" onclick="produceEp('${s.id}',${e.number},this)">Stüdyoda üret</button>`}
-      </div>
+      ${e.file
+        ? '<span class="srow-tag done">Hazır</span><video class="video-inline" controls preload="metadata" src="/media/' + encodeURIComponent(e.file) + '"></video>'
+        : `<button class="btn-primary" style="padding:8px 18px;font-size:12.5px;flex-shrink:0" onclick="produceEp('${s.id}',${e.number},this)">Stüdyoda üret</button>`}
     </div>`).join("") + `</div>` +
     (pages > 1 ? `<div style="display:flex;gap:7px;justify-content:center;margin-top:16px">` +
       Array.from({ length: pages }, (_, i) => `<button onclick="epGoPage(${i})" style="min-width:34px;height:34px;border-radius:9px;border:1px solid ${i === page ? "var(--accent)" : "var(--line)"};background:${i === page ? "rgba(76,194,255,.15)" : "var(--input)"};color:${i === page ? "var(--accent)" : "var(--muted)"};font-size:13px;font-weight:650;cursor:pointer">${i + 1}</button>`).join("") + `</div>` : "");
