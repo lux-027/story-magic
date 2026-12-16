@@ -41,7 +41,7 @@ function stageToStep(stage) {
 }
 
 let prodTarget = 0, prodShown = 0, prodTimer = null, prodStartTime = 0, prodStageText = "", prodAvgMs = 0;
-let activeJobId = null, prodMinimized = false, prodTitleText = "";
+let activeJobId = null, prodMinimized = false, prodTitleText = "", prodLive = null;
 const PRODUCE_BTNS = ["singleProduceBtn", "singleStudioBtn", "produceBtn", "planBtn"];
 
 function lockProduceButtons(lock) {
@@ -69,6 +69,7 @@ function prodShow(title) {
     else if (prodTarget < 95) prodShown = Math.min(prodTarget + 6, prodShown + 0.08);
     paintProd();
   }, 120);
+  if (prodLive) renderHistory(historyData);
 }
 function fmtElapsed() {
   const s = Math.floor((Date.now() - prodStartTime) / 1000);
@@ -89,6 +90,9 @@ function paintProd() {
   const chipC = 169.6;
   $("chipRing").style.strokeDashoffset = chipC - (chipC * pct / 100);
   $("chipPct").textContent = "%" + Math.round(pct) + " · " + prodStageText;
+  const lp = $("prodLivePct"), ls = $("prodLiveStage");
+  if (lp) lp.textContent = "%" + Math.round(pct);
+  if (ls) ls.textContent = prodStageText || "Hazırlanıyor";
 }
 function stageDetail(stage) {
   const s = stage || "";
@@ -117,6 +121,8 @@ function prodUpdate(pct, stage) {
 function prodHide() {
   prodTarget = 100;
   activeJobId = null;
+  prodLive = null;
+  renderHistory(historyData);
   setTimeout(() => {
     clearInterval(prodTimer);
     $("prodOverlay").classList.remove("show");
@@ -185,6 +191,7 @@ window.showPage = id => {
   document.querySelectorAll(".app-page").forEach(x => x.classList.remove("active"));
   $(id).classList.add("active");
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x.dataset.page === id));
+  if (id === "historyPage") renderHistory(historyData);
   window.scrollTo(0, 0);
 };
 
@@ -300,6 +307,7 @@ $("singleProduceBtn")?.addEventListener("click", async () => {
   const btn = $("singleProduceBtn");
   btn.disabled = true;
   await saveSettingsNow();
+  prodLive = { kind: "single", title: "Tekli video" };
   prodShow("Tekli video üretiliyor");
   try {
     const { jobId } = await api("/api/single/produce", "POST", {
@@ -423,6 +431,7 @@ window.produceEp = async (seriesId, number, btn) => {
   btn.disabled = true;
   btn.textContent = "Üretiliyor…";
   await saveSettingsNow();
+  prodLive = { kind: "series", title: `Bölüm ${number}`, series: (allSeries.find(x => x.id === seriesId) || {}).name || "Hikâye" };
   prodShow(`Bölüm ${number} üretiliyor`);
   try {
     const { jobId } = await api("/api/episode/produce", "POST", { seriesId, number });
@@ -479,6 +488,7 @@ $("produceBtn")?.addEventListener("click", async () => {
   const btn = $("produceBtn");
   btn.disabled = true;
   await saveSettingsNow();
+  prodLive = { kind: "series", title: "Sıradaki bölüm", series: (allSeries.find(x => x.active) || {}).name || "Hikâye" };
   prodShow("Sıradaki bölüm üretiliyor");
   try {
     const { jobId } = await api("/api/episode/produce", "POST", {});
@@ -665,32 +675,89 @@ $("historyFilters")?.addEventListener("click", e => {
   renderHistory(historyData);
 });
 
+function historyCardHtml(h) {
+  const up = h.uploaded;
+  return `<article class="history-card">
+    <div class="vwrap">
+      <video controls preload="metadata" src="/media/${encodeURIComponent(h.fileName)}"></video>
+      <span class="vtag${up ? " ok" : ""}">${up ? "YOUTUBE'DA" : "YEREL"}</span>
+      <span class="vdur">${Math.round(h.duration)} sn</span>
+    </div>
+    <div class="info">
+      <h3>${h.title}</h3>
+      <p>${new Date(h.date).toLocaleDateString("tr")}${h.episode ? " · Bölüm " + h.episode : ""}</p>
+      <div class="actions">
+        ${!up
+          ? `<button class="btn-primary" style="padding:7px 13px;font-size:12px" onclick="uploadVideo('${h.fileName}')">YouTube'a yükle</button>`
+          : h.youtubeId ? `<a class="btn-primary" style="padding:7px 13px;font-size:12px" href="https://youtube.com/shorts/${h.youtubeId}" target="_blank">YouTube'da aç</a>` : ""}
+        <button class="btn-secondary btn-danger" style="padding:7px 13px;font-size:12px" onclick="deleteVideo('${h.fileName}',this)">Sil</button>
+      </div>
+    </div>
+  </article>`;
+}
+
+function liveCardHtml() {
+  return `<article class="history-card hcard-live">
+    <div class="vwrap">
+      <div class="live-ring"></div>
+      <div class="live-info"><b id="prodLivePct">%0</b><span id="prodLiveStage">${prodStageText || "Hazırlanıyor"}</span></div>
+    </div>
+    <div class="info">
+      <h3>${prodLive.title}</h3>
+      <p>Şu an üretiliyor — bitince burada görünür</p>
+    </div>
+  </article>`;
+}
+
+function hgroupHtml(name, count, iconHtml, cardsHtml) {
+  return `<div class="hgroup">
+    <div class="hgroup-head">${iconHtml}<h2>${name}</h2><span class="hcount">${count} video</span><span class="hline"></span></div>
+    <div class="history-grid">${cardsHtml}</div>
+  </div>`;
+}
+
+const SINGLE_ICON = '<div class="gicon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5l5 2.5-5 2.5z" fill="currentColor" stroke="none"/></svg></div>';
+
 function renderHistory(history) {
-  const grid = $("historyGrid");
-  if (!grid) return;
+  const box = $("historyGroups");
+  if (!box) return;
   let items = history;
   if (historyFilter === "single") items = history.filter(h => h.series === "Tekli video");
   else if (historyFilter === "series") items = history.filter(h => h.series !== "Tekli video");
   else if (historyFilter === "uploaded") items = history.filter(h => h.uploaded);
-  if (!items.length) {
-    grid.innerHTML = '<p class="sub">Bu filtrede video yok. İçerik ve ses sayfasından ilk videonu üret.</p>';
-    return;
+
+  const singles = items.filter(h => h.series === "Tekli video");
+  const storyMap = new Map();
+  for (const h of items) {
+    if (h.series === "Tekli video") continue;
+    if (!storyMap.has(h.series)) storyMap.set(h.series, []);
+    storyMap.get(h.series).push(h);
   }
-  grid.innerHTML = items.map(h => `
-    <article class="history-card">
-      <video controls preload="metadata" src="/media/${encodeURIComponent(h.fileName)}"></video>
-      <div class="info">
-        <h3>${h.title}</h3>
-        <p>${new Date(h.date).toLocaleDateString("tr")} · ${Math.round(h.duration)} sn · ${h.series}${h.episode ? " B" + h.episode : ""}</p>
-        <div class="actions" style="margin-top:10px">
-          <span class="status ${h.uploaded ? "ok" : ""}">${h.uploaded ? "YÜKLENDİ" : "YEREL"}</span>
-          ${!h.uploaded
-            ? `<button class="btn-primary" style="padding:6px 11px;font-size:12px" onclick="uploadVideo('${h.fileName}')">YouTube'a yükle</button>`
-            : h.youtubeId ? `<a class="btn-secondary" style="padding:6px 11px;font-size:12px" href="https://youtube.com/shorts/${h.youtubeId}" target="_blank">YouTube'da aç</a>` : ""}
-          <button class="btn-secondary btn-danger" style="padding:6px 11px;font-size:12px" onclick="deleteVideo('${h.fileName}',this)">Sil</button>
-        </div>
-      </div>
-    </article>`).join("");
+
+  const liveOk = prodLive && historyFilter !== "uploaded" &&
+    (historyFilter === "all" || (historyFilter === "single" ? prodLive.kind === "single" : prodLive.kind === "series"));
+  const liveInStory = liveOk && prodLive.kind === "series" && storyMap.has(prodLive.series);
+  const out = [];
+
+  if (singles.length || (liveOk && prodLive.kind === "single")) {
+    const cards = (liveOk && prodLive.kind === "single" ? [liveCardHtml()] : []).concat(singles.map(historyCardHtml));
+    out.push(hgroupHtml("Tekli videolar", singles.length, SINGLE_ICON, cards.join("")));
+  }
+  for (const [name, arr] of storyMap) {
+    const s = allSeries.find(x => x.name === name);
+    const cover = GENRE_COVERS[s?.genre] || "mystery";
+    const cards = (liveInStory && prodLive.series === name ? [liveCardHtml()] : []).concat(arr.map(historyCardHtml));
+    out.push(hgroupHtml(name, arr.length, `<img src="assets/${cover}.jpg" onerror="this.style.display='none'" alt="">`, cards.join("")));
+  }
+  if (liveOk && prodLive.kind === "series" && !storyMap.has(prodLive.series)) {
+    const s = allSeries.find(x => x.name === prodLive.series);
+    const cover = GENRE_COVERS[s?.genre] || "mystery";
+    out.push(hgroupHtml(prodLive.series || "Hikâye", 0, `<img src="assets/${cover}.jpg" onerror="this.style.display='none'" alt="">`, liveCardHtml()));
+  }
+
+  box.innerHTML = out.length
+    ? out.join("")
+    : '<p class="sub">Bu filtrede video yok. İçerik ve ses sayfasından ilk videonu üret.</p>';
 }
 
 window.uploadVideo = async fileName => {
@@ -799,6 +866,7 @@ $("singleStudioBtn")?.addEventListener("click", async () => {
   const btn = $("singleStudioBtn");
   btn.disabled = true;
   await saveSettingsNow();
+  prodLive = { kind: "single", title: "Tekli video" };
   prodShow("Tekli video üretiliyor");
   try {
     const st = await api("/api/state");

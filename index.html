@@ -148,6 +148,34 @@ nav button.active{color:var(--accent)}
 .fchip{background:var(--input);border:1px solid var(--line);border-radius:18px;padding:7px 15px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .13s}
 .fchip:hover{color:var(--text);border-color:var(--line-hover)}
 .fchip.on{background:rgba(76,194,255,.15);color:var(--accent);border-color:rgba(76,194,255,.4)}
+/* ---- Geçmiş grupları ---- */
+.hgroup{margin-top:24px}
+.hgroup-head{display:flex;align-items:center;gap:11px;margin-bottom:13px}
+.hgroup-head img{width:38px;height:38px;border-radius:10px;object-fit:cover;border:1px solid var(--line)}
+.hgroup-head .gicon{width:38px;height:38px;border-radius:10px;flex-shrink:0;
+  background:linear-gradient(140deg,rgba(76,194,255,.18),rgba(0,120,212,.08));
+  border:1px solid rgba(76,194,255,.16);display:flex;align-items:center;justify-content:center;color:var(--accent)}
+.hgroup-head h2{font-size:15.5px;font-weight:700}
+.hgroup-head .hcount{font-size:11px;font-weight:650;color:var(--muted);background:var(--input);border:1px solid var(--line);border-radius:12px;padding:3px 10px}
+.hgroup-head .hline{flex:1;height:1px;background:var(--line)}
+.history-card{transition:transform .18s ease,border-color .18s ease}
+.history-card:hover{transform:translateY(-3px);border-color:var(--line-hover)}
+.history-card .vwrap{position:relative}
+.history-card .vdur{position:absolute;right:9px;bottom:9px;background:rgba(0,0,0,.68);backdrop-filter:blur(5px);
+  font-size:10.5px;font-weight:650;padding:3px 9px;border-radius:8px}
+.history-card .vtag{position:absolute;left:9px;top:9px;font-size:9.5px;font-weight:750;letter-spacing:.7px;
+  padding:4px 10px;border-radius:8px;background:rgba(0,0,0,.62);backdrop-filter:blur(5px);color:#c9ced8}
+.history-card .vtag.ok{color:#7ee787;border:1px solid rgba(63,185,80,.45)}
+.history-card .actions{display:flex;gap:8px;margin-top:11px;flex-wrap:wrap}
+/* ---- Canlı üretim kartı ---- */
+.hcard-live{border-color:rgba(76,194,255,.4)}
+.hcard-live .vwrap{height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;
+  background:radial-gradient(260px 130px at 50% 42%,rgba(76,194,255,.13),transparent 70%),#101014}
+.hcard-live .live-ring{width:46px;height:46px;border-radius:50%;border:4px solid #2a2d33;border-top-color:var(--accent);animation:liveSpin 1s linear infinite}
+.hcard-live .live-info{text-align:center}
+.hcard-live .live-info b{font-size:18px;display:block;letter-spacing:-.3px}
+.hcard-live .live-info span{font-size:11px;color:var(--muted)}
+@keyframes liveSpin{to{transform:rotate(360deg)}}
 /* ---- Seri ---- */
 .series-only{display:none}
 body.mode-series .series-only{display:block}
@@ -452,14 +480,14 @@ a{color:var(--accent)}
 
 <!-- ============ GEÇMİŞ ============ -->
 <section class="page app-page" id="historyPage">
-  <div class="row"><div><h1>Geçmiş</h1><p class="sub">Üretilen videolar — izle, yükle veya sil.</p></div></div>
+  <div class="row"><div><h1>Geçmiş</h1><p class="sub">Ürettiğin tüm videolar — tekli videolar ve her hikâyenin bölümleri kendi grubunda.</p></div></div>
   <div class="filter-chips" id="historyFilters">
     <button class="fchip on" data-f="all">Tümü</button>
     <button class="fchip" data-f="single">Tekli videolar</button>
     <button class="fchip" data-f="series">Seri bölümleri</button>
     <button class="fchip" data-f="uploaded">Yüklenenler</button>
   </div>
-  <div class="history-grid" id="historyGrid"></div>
+  <div id="historyGroups"></div>
 </section>
 </main>
 
