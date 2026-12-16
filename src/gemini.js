@@ -181,6 +181,34 @@ Return ONLY JSON:
   return ep;
 }
 
+// Biten seriye devam bölümleri — hikâye kaldığı yerden yeni bir yayla sürer
+async function continueSeries(key, series, count, language) {
+  const lang = language === "en" ? "English" : "Turkish (Türkçe)";
+  const existing = (series.episodes || []).map(e => `${e.number}. ${e.title}: ${e.synopsis || e.summary || ""}`).join("\n");
+  const start = Math.max(0, ...series.episodes.map(e => e.number)) + 1;
+  const prompt = `You are the showrunner of a hit serialized YouTube Shorts series.
+The audience loved it and demands MORE episodes — continue the story with a fresh arc.
+
+Series: ${series.name}
+Genre: ${series.genre}
+Concept: ${series.concept}
+World card (FIXED): ${series.world_card_en}
+Characters (FIXED): ${(series.characters || []).map(c => `${c.name} (${c.role}): ${c.appearance_en}`).join(" | ")}
+Language: ${lang}
+
+Episodes so far:
+${existing}
+
+Write ${count} NEW episodes numbered ${start}..${start + count - 1} that continue naturally —
+escalate the mystery, introduce a new threat or revelation, keep the same world and characters.
+Each: "title", "synopsis" (concrete: place, conflict, discovery, turn), "hook", "cliffhanger".
+Return ONLY JSON: {"episodes":[{"number":${start},"title":"","synopsis":"","hook":"","cliffhanger":""}]}`;
+  const r = await generateJson(key, prompt);
+  const eps = (r.episodes || []).filter(e => e.title).slice(0, count);
+  eps.forEach((e, i) => { e.number = start + i; e.status = "Planlandı"; });
+  return eps;
+}
+
 // Hikâyeye özel AI film afişi üretir (stok foto yerine)
 async function generateCoverImage(key, series) {
   const prompt = `Cinematic vertical movie poster key art for a YouTube Shorts series.
@@ -223,4 +251,4 @@ NO text, NO letters, NO logos, NO watermark. Vertical 9:16 orientation.`;
   throw new Error("AI kapak üretilemedi: " + lastErr);
 }
 
-module.exports = { generateJson, createWorldBible, createEpisodeScenes, createSingleScenes, generateCoverImage };
+module.exports = { generateJson, createWorldBible, createEpisodeScenes, createSingleScenes, generateCoverImage, continueSeries };

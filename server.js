@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const yt = require("./src/youtube");
-const { createWorldBible, createSingleScenes, generateCoverImage, generateJson } = require("./src/gemini");
+const { createWorldBible, createSingleScenes, generateCoverImage, generateJson, continueSeries } = require("./src/gemini");
 const { produceEpisode, OUT_ROOT } = require("./src/pipeline");
 const { findCoverPhoto, download } = require("./src/stock");
 
@@ -344,6 +344,31 @@ async function api(req, res, url) {
         saveSeries(series);
         j.progress("Plan hazır", 100);
         j.result = series; finishJob(j);
+      } catch (e) { j.error = e.message; finishJob(j); }
+    })();
+    return send(res, 200, { jobId: j.id });
+  }
+
+  // Seriye devam bölümleri üret — beğenilen hikâye sürsün
+  if (p === "/api/series/continue" && req.method === "POST") {
+    const b = await body(req);
+    const k = keys();
+    if (!k.gemini) return send(res, 400, { error: "Gemini API anahtarı eksik." });
+    const list = readJson(SERIES_FILE, []);
+    const s = list.find(x => x.id === b.seriesId);
+    if (!s) return send(res, 404, { error: "Seri bulunamadı" });
+    if (productionBusy()) return send(res, 409, { error: "Zaten bir üretim sürüyor — bitince tekrar dene." });
+    const j = makeJob({ kind: "plan", title: `${s.name} — devam bölümleri`, series: s.name });
+    (async () => {
+      try {
+        j.progress("Devam bölümleri yazılıyor", 30);
+        const eps = await continueSeries(k.gemini, s, Math.min(12, b.count || 5), readJson(SETTINGS_FILE, {}).language || "tr");
+        if (!eps.length) throw new Error("Devam bölümleri üretilemedi — tekrar dene.");
+        s.episodes.push(...eps);
+        s.targetEpisodes = s.episodes.length;
+        saveSeries(s);
+        j.progress("Devam hazır", 100);
+        j.result = { added: eps.length }; finishJob(j);
       } catch (e) { j.error = e.message; finishJob(j); }
     })();
     return send(res, 200, { jobId: j.id });

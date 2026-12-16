@@ -505,6 +505,28 @@ window.refreshCover = async () => {
   if (btn) { btn.disabled = false; btn.textContent = "Kapağı değiştir"; }
 };
 
+window.continueSeriesModal = () => {
+  if (openSeriesId) $("continueModal").classList.add("open");
+};
+$("continueModalClose").addEventListener("click", () => $("continueModal").classList.remove("open"));
+$("continueModal").addEventListener("click", e => { if (e.target.id === "continueModal") e.target.classList.remove("open"); });
+document.querySelectorAll("#continueModal [data-cmode]").forEach(btn => btn.addEventListener("click", async () => {
+  $("continueModal").classList.remove("open");
+  const s = allSeries.find(x => x.id === openSeriesId);
+  if (!s) return;
+  prodShow(`"${s.name}" devam bölümleri yazılıyor`);
+  prodLive({ kind: "plan", series: s.name, title: `${s.name} — devam bölümleri` });
+  try {
+    const { jobId } = await api("/api/series/continue", "POST", { seriesId: s.id, count: +btn.dataset.cmode });
+    const job = await pollJob(jobId);
+    if (job.status === "error") throw new Error(job.error || "Devam üretilemedi.");
+    toast(`${job.result?.added || ""} yeni bölüm eklendi — devam sezonu hazır.`);
+  } catch (e) { toast(e.message, "err"); }
+  prodHide();
+  await refreshSeries();
+  renderDetail();
+}));
+
 window.epGoPage = n => {
   const s = allSeries.find(x => x.id === openSeriesId);
   if (!s) return;

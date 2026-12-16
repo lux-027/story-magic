@@ -479,6 +479,7 @@ a{color:var(--accent)}
         <h2 style="margin-top:8px" id="sdName">—</h2>
         <p id="sdMeta">—</p>
         <button class="btn-secondary sd-cover-btn" id="sdCoverBtn" onclick="refreshCover()">Kapağı değiştir</button>
+        <button class="btn-secondary sd-cover-btn" onclick="continueSeriesModal()">Devamını oluştur</button>
       </div>
       <div class="bignum" id="sdCount">0/0</div>
     </div>
@@ -612,6 +613,24 @@ a{color:var(--accent)}
       <button class="btn-secondary" id="confirmNo" style="flex:1">Vazgeç</button>
       <button class="btn-secondary btn-danger" id="confirmYes" style="flex:1">Evet, iptal et</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-back" id="continueModal">
+  <div class="modal">
+    <h3><span class="mh-ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v15.5H6.5A2.5 2.5 0 004 21z"/><path d="M12 8v6M9 11h6"/></svg></span>Kaç bölüm eklensin?</h3>
+    <p class="sub">Hikâye kaldığı yerden yeni bir yayla devam eder — karakterler ve evren aynı kalır.</p>
+    <div class="amodes">
+      <button class="amode" data-cmode="5">
+        <span class="am-ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>
+        <span><b>+5 bölüm</b><span class="am-d">Kısa bir devam sezonu</span></span>
+      </button>
+      <button class="amode" data-cmode="10">
+        <span class="am-ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/><path d="M19 5v14" opacity=".45"/></svg></span>
+        <span><b>+10 bölüm</b><span class="am-d">Tam bir devam sezonu</span></span>
+      </button>
+    </div>
+    <button class="amode-cancel" id="continueModalClose">Vazgeç</button>
   </div>
 </div>
 
