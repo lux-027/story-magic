@@ -65,6 +65,12 @@ function makeJob(meta = {}) {
 }
 function finishJob(j) { j.done = true; j.finishedAt = Date.now(); writeJob(j); }
 
+// Üretilen dosya gerçekten oynanabilir mi — bozuk/yarım mp4 geçmişe düşmesin
+function videoOk(result) {
+  try { return !!(result?.file && fs.existsSync(result.file) && fs.statSync(result.file).size > 200 * 1024); }
+  catch { return false; }
+}
+
 function avgProductionMs() {
   try {
     const ds = fs.readdirSync(JOBS_DIR).map(f => {
@@ -396,6 +402,7 @@ async function api(req, res, url) {
     (async () => {
       try {
         const result = await produceEpisode({ keys: k, series: s, episode, settings, job: j });
+        if (!videoOk(result)) throw new Error("Üretilen video bozuk çıktı — tekrar dene.");
         episode.file = result.fileName; episode.title = result.title; episode.status = "Üretildi";
         episode.producedAt = new Date().toISOString();
         saveSeries(s);
@@ -480,6 +487,7 @@ async function runSingleJob(j, k, opts = {}) {
     const series = { id: "single-" + j.id, name: scenes.title.replace(/[^\wçğıöşüÇĞİÖŞÜ -]/g, "").slice(0, 30) || "Tekli Video", genre: opts.category, episodes: [{ number: 1 }] };
     settings.singleScenes = scenes;
     const result = await produceEpisode({ keys: k, series, episode: series.episodes[0], settings, job: j });
+    if (!videoOk(result)) throw new Error("Üretilen video bozuk çıktı — tekrar dene.");
     const hist = readJson(HISTORY_FILE, []);
     hist.unshift({ ...result, series: "Tekli video", episode: 0, date: new Date().toISOString(), uploaded: false, durationMs: Date.now() - j.startedAt });
     writeJson(HISTORY_FILE, hist.slice(0, 60));
@@ -515,6 +523,7 @@ setInterval(async () => {
   const j = makeJob({ kind: "episode", title: `${s.name} — Bölüm ${ep.number}`, series: s.name });
   try {
     const result = await produceEpisode({ keys: k, series: s, episode: ep, settings: { language: "tr", captions: true, ...readJson(SETTINGS_FILE, {}) }, job: j });
+    if (!videoOk(result)) throw new Error("Üretilen video bozuk çıktı — tekrar dene.");
     ep.file = result.fileName; ep.title = result.title; ep.status = "Üretildi";
     ep.producedAt = new Date().toISOString();
     saveSeries(s);

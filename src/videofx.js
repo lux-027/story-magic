@@ -37,12 +37,12 @@ function run(args, timeoutMs = 300000, cwd = undefined) {
   });
 }
 
+// ffprobe yok — ffmpeg -i çıktısındaki "Duration: HH:MM:SS.ms" satırından süre okunur
 async function probeDuration(file) {
-  const ffprobe = ffmpeg.replace(/ffmpeg(\.exe)?$/i, m => m.replace(/ffmpeg/i, "ffprobe"));
   return new Promise(resolve => {
-    execFile(ffprobe, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { timeout: 30000 }, (err, stdout) => {
-      const v = parseFloat((stdout || "").trim());
-      resolve(err || !isFinite(v) ? 0 : v);
+    execFile(ffmpeg, ["-i", file], { timeout: 30000, maxBuffer: 1024 * 1024 }, (err, stdout, stderr) => {
+      const m = (stderr || stdout || "").match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
+      resolve(m ? (+m[1] * 3600) + (+m[2] * 60) + parseFloat(m[3]) : 0);
     });
   });
 }
@@ -63,10 +63,9 @@ async function normalizeClip(input, output, needSeconds) {
 
 // Ses + video birleştir, altyazıları yak, bölüm sonu oluştur
 async function hasAudio(file) {
-  const ffprobe = ffmpeg.replace(/ffmpeg(\.exe)?$/i, m => m.replace(/ffmpeg/i, "ffprobe"));
   return new Promise(resolve => {
-    execFile(ffprobe, ["-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type", "-of", "csv=p=0", file], { timeout: 30000 }, (err, stdout) => {
-      resolve(!err && (stdout || "").trim().length > 0);
+    execFile(ffmpeg, ["-i", file], { timeout: 30000, maxBuffer: 1024 * 1024 }, (err, stdout, stderr) => {
+      resolve(/\bAudio:/.test(stderr || stdout || ""));
     });
   });
 }
