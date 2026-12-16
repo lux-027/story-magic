@@ -1,0 +1,838 @@
+// MagicStory web istemcisi — tam işlevsel sürüm
+const $ = id => document.getElementById(id);
+
+async function api(path, method = "GET", body) {
+  const res = await fetch(path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+
+// ---------- Toast bildirimleri ----------
+function toast(msg, kind = "ok", ms = 4200) {
+  const t = document.createElement("div");
+  t.className = "toast " + (kind === "err" ? "err" : kind === "ok" ? "ok" : "");
+  t.textContent = msg;
+  $("toasts").appendChild(t);
+  setTimeout(() => { t.style.opacity = "0"; t.style.transition = "opacity .4s"; setTimeout(() => t.remove(), 420); }, ms);
+}
+
+function topProgress(pct) {
+  const fill = document.querySelector("#topbar .fill");
+  fill.style.width = Math.min(100, pct) + "%";
+  if (pct >= 100) setTimeout(() => { fill.style.width = "0%"; }, 900);
+}
+
+// ---------- Üretim yükleme paneli ----------
+const STEP_DEFS = ["Senaryo yazılıyor", "Seslendirme üretiliyor", "Görüntüler işleniyor", "Kurgu ve altyazı", "Video hazır"];
+
+function stageToStep(stage) {
+  const s = (stage || "").toLowerCase();
+  if (s.includes("senaryo") || s.includes("evren") || s.includes("karakter")) return 0;
+  if (s.includes("seslendirme")) return 1;
+  if (s.includes("görüntü") || s.includes("görsel") || s.includes("klip")) return 2;
+  if (s.includes("birleş") || s.includes("altyazı") || s.includes("kurgu")) return 3;
+  if (s.includes("hazır")) return 4;
+  return 1;
+}
+
+let prodTarget = 0, prodShown = 0, prodTimer = null, prodStartTime = 0, prodStageText = "";
+let activeJobId = null, prodMinimized = false, prodTitleText = "";
+const PRODUCE_BTNS = ["singleProduceBtn", "singleStudioBtn", "produceBtn", "planBtn"];
+
+function lockProduceButtons(lock) {
+  for (const id of PRODUCE_BTNS) {
+    const b = $(id);
+    if (b) b.disabled = lock;
+  }
+  document.querySelectorAll("#sdEpisodes .btn-primary").forEach(b => b.disabled = lock);
+}
+
+function prodShow(title) {
+  prodTitleText = title || "Video üretiliyor";
+  $("prodTitle").textContent = prodTitleText;
+  $("chipTitle").textContent = prodTitleText;
+  $("prodOverlay").classList.add("show");
+  $("prodChip").style.display = "none";
+  prodMinimized = false;
+  lockProduceButtons(true);
+  prodTarget = 0; prodShown = 0; prodStartTime = Date.now();
+  prodUpdate(0, "Hazırlanıyor");
+  clearInterval(prodTimer);
+  prodTimer = setInterval(() => {
+    // hedefe akıcı yaklaş; uzun aşamalarda yavaşça kendiliğinden ilerle
+    if (prodShown < prodTarget) prodShown = Math.min(prodTarget, prodShown + (prodTarget - prodShown) * 0.12 + 0.15);
+    else if (prodTarget < 95) prodShown = Math.min(prodTarget + 6, prodShown + 0.08);
+    paintProd();
+  }, 120);
+}
+function fmtElapsed() {
+  const s = Math.floor((Date.now() - prodStartTime) / 1000);
+  return s < 60 ? s + " sn" : Math.floor(s / 60) + " dk " + (s % 60) + " sn";
+}
+function paintProd() {
+  const C = 169.6;
+  const pct = Math.min(100, prodShown);
+  $("ringFg").style.strokeDashoffset = C - (C * pct / 100);
+  $("prodPct").textContent = Math.round(pct);
+  $("prodStage").textContent = prodStageText + " · " + fmtElapsed();
+  $("prodBar").style.width = pct + "%";
+  const chipC = 169.6;
+  $("chipRing").style.strokeDashoffset = chipC - (chipC * pct / 100);
+  $("chipPct").textContent = "%" + Math.round(pct) + " · " + prodStageText;
+}
+function stageDetail(stage) {
+  const s = stage || "";
+  if (/senaryo/i.test(s)) return "Yapay zekâ sahne senaryosunu yazıyor";
+  if (/evren|karakter/i.test(s)) return "Evren ve karakter kartları oluşturuluyor";
+  const m = s.match(/Sahne (\d+)\/(\d+)/i);
+  if (m && /seslendirme/i.test(s)) return `Sahne ${m[1]}/${m[2]} — duygulu seslendirme üretiliyor`;
+  if (m && /görüntü|görsel|klip/i.test(s)) return `Sahne ${m[1]}/${m[2]} — görüntü bulunuyor ve işleniyor`;
+  if (/birleş/i.test(s)) return "Sahneler tek videoda birleştiriliyor";
+  if (/altyazı/i.test(s)) return "Kelime zamanlamalı altyazılar işleniyor";
+  if (/hazır/i.test(s)) return "Video hazır";
+  return s;
+}
+function prodUpdate(pct, stage) {
+  prodTarget = Math.max(prodTarget, pct || 0);
+  prodStageText = stageDetail(stage);
+  const cur = stageToStep(stage);
+  $("prodSteps").innerHTML = STEP_DEFS.map((label, i) => {
+    const done = i < cur || pct >= 100;
+    const cls = done ? "done" : i === cur ? "run" : "";
+    const mark = done ? "✓" : i === cur ? "●" : "";
+    return `<div class="pstep ${cls}"><span class="sdot">${mark}</span>${label}</div>`;
+  }).join("");
+  paintProd();
+}
+function prodHide() {
+  prodTarget = 100;
+  activeJobId = null;
+  setTimeout(() => {
+    clearInterval(prodTimer);
+    $("prodOverlay").classList.remove("show");
+    $("prodChip").style.display = "none";
+    lockProduceButtons(false);
+  }, 900);
+}
+
+// minimize / maximize / cancel
+window.prodMaximize = () => {
+  prodMinimized = false;
+  $("prodChip").style.display = "none";
+  $("prodOverlay").classList.add("show");
+};
+$("prodMinimize")?.addEventListener("click", () => {
+  prodMinimized = true;
+  $("prodOverlay").classList.remove("show");
+  $("prodChip").style.display = "flex";
+});
+window.prodCancelNow = async () => {
+  if (!activeJobId) return;
+  if (!confirm("Üretim iptal edilsin mi? Şu ana kadarki işlem silinir.")) return;
+  try { await api("/api/jobs/cancel", "POST", { jobId: activeJobId }); } catch {}
+};
+$("prodCancel")?.addEventListener("click", window.prodCancelNow);
+
+// panel açıkken aşağı kaydırma veya boş alana tıklama → arka plana al
+$("prodOverlay")?.addEventListener("wheel", e => {
+  if (e.deltaY > 10) $("prodMinimize")?.click();
+}, { passive: true });
+$("prodOverlay")?.addEventListener("click", e => {
+  if (e.target === $("prodOverlay")) $("prodMinimize")?.click();
+});
+
+async function pollJob(jobId, title) {
+  activeJobId = jobId;
+  for (;;) {
+    await new Promise(r => setTimeout(r, 1500));
+    const j = await api("/api/jobs/" + jobId);
+    prodUpdate(j.pct || 0, j.stage);
+    topProgress(j.pct || 0);
+    if (j.done) {
+      if (j.error) {
+        if (j.error === "İptal edildi") { toast("Üretim iptal edildi."); const err = new Error("İptal edildi"); err.cancelled = true; throw err; }
+        throw new Error(j.error);
+      }
+      prodUpdate(100, "Video hazır");
+      return j.result;
+    }
+  }
+}
+
+function selVal(sel) {
+  const v = sel?.value || "";
+  const n = parseInt(v);
+  return isNaN(n) ? v : n;
+}
+function selectedCardName(stripId) {
+  const el = document.querySelector(`#${stripId} .vcard.sel b`);
+  return el ? el.textContent.trim() : "";
+}
+
+// ---------- Sayfa geçişi ----------
+window.showPage = id => {
+  document.querySelectorAll(".app-page").forEach(x => x.classList.remove("active"));
+  $(id).classList.add("active");
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x.dataset.page === id));
+  window.scrollTo(0, 0);
+};
+
+// ---------- Görsel kart listeleri ----------
+const cats = [
+  ["Karışık", "mixed", "Her videoda farklı"], ["İlginç Bilgiler", "facts", "Aklına gelmeyen gerçekler"],
+  ["Gizemli Olaylar", "mystery", "Çözülemeyen dosyalar"], ["Tarih Sırları", "history", "Karanlık sayfalar"],
+  ["Uzay ve Bilim", "space", "Evrenin derinlikleri"], ["Psikoloji Bilgileri", "psychology", "Zihnin oyunları"],
+  ["Hayvanlar Dünyası", "animals", "Vahşi doğanın sırları"], ["Teknoloji", "technology", "Geleceğin icatları"],
+  ["Dünya Rekorları", "records", "İmkansızı başaranlar"], ["Ülkeler ve Kültürler", "culture", "Dünyanın renkleri"],
+  ["İnsan Vücudu", "body", "Bedenin mucizeleri"], ["Doğa Olayları", "nature", "Doğanın gücü"],
+  ["Okyanus Sırları", "ocean", "Derinlerdeki dünya"], ["Motivasyon", "motivation", "İlham veren hikâyeler"],
+  ["Çocuklar: Hayvan Bilgileri", "kids-animals", "Minikler için"], ["Çocuklar: Kısa Masallar", "fairy", "Minikler için"],
+];
+const tones = [
+  ["Otomatik", "auto", "Yapay zekâ seçsin"], ["Merak uyandırıcı", "curious", "İzleyiciyi bağlar"],
+  ["Gizemli", "mystery-tone", "Gerilimli anlatım"], ["Eğlenceli", "fun", "Neşeli üslup"],
+  ["Enerjik", "energetic", "Hızlı ve dinamik"], ["Ciddi ve bilgilendirici", "serious", "Belgesel tarzı"],
+  ["Duygusal", "emotional", "Hissettiren anlatım"],
+];
+const genres = [
+  ["Korku ve Gerilim", "mystery", "Varsayılan ve en güçlü"], ["Gizem", "curious", "Dedektiflik tarzı"],
+  ["Bilim Kurgu", "space", "Fütüristik evrenler"], ["Karanlık Fantastik", "fairy", "Büyülü ama ürkütücü"],
+];
+
+function buildCards(id, list, selIdx) {
+  const el = $(id);
+  if (!el) return;
+  el.innerHTML = list.map(([n, img, d], i) => `
+    <div class="vcard${i === selIdx ? " sel" : ""}" data-name="${n}">
+      <img src="assets/${img}.jpg" alt="${n}" onerror="this.style.display='none'">
+      <div class="cap"><b>${n}</b><span>${d}</span></div>
+    </div>`).join("");
+  el.addEventListener("click", e => {
+    const card = e.target.closest(".vcard");
+    if (!card) return;
+    el.querySelectorAll(".vcard").forEach(c => c.classList.remove("sel"));
+    card.classList.add("sel");
+    saveSettings();
+  });
+}
+buildCards("catStrip", cats, 1);
+buildCards("toneStrip", tones, 0);
+buildCards("genreStrip", genres, 0);
+
+// ---------- Mod seçici ----------
+$("modeSeg")?.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  document.querySelectorAll("#modeSeg button").forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  document.body.className = "mode-" + b.dataset.mode;
+});
+
+// ---------- Ayarlar: otomatik kaydetme ----------
+const CAP_FONTS = { "Modern": "Segoe UI", "Güçlü": "Arial Black", "Sinematik": "Impact", "Temiz": "Trebuchet MS" };
+const CAP_COLORS = { "Sarı": "#ffe500", "Beyaz": "#ffffff", "Yeşil": "#33ff66", "Turuncu": "#ff9900" };
+let settingsSaveTimer = null;
+
+function collectSettings() {
+  return {
+    language: $("setLang").value,
+    rate: $("setRate").value,
+    captionColor: $("setCapColor").value,
+    captionFont: CAP_FONTS[$("setCapFont").value] || "Segoe UI",
+    category: selectedCardName("catStrip"),
+    tone: selectedCardName("toneStrip"),
+    privacy: $("setPrivacy").value,
+    madeForKids: $("setKids").value === "yes",
+  };
+}
+function saveSettings() {
+  clearTimeout(settingsSaveTimer);
+  settingsSaveTimer = setTimeout(() => {
+    api("/api/settings", "POST", collectSettings()).catch(() => {});
+  }, 500);
+}
+["setLang", "setRate", "setCapColor", "setCapFont", "setPrivacy", "setKids"].forEach(id => {
+  $(id)?.addEventListener("change", () => { saveSettings(); updateCapPreview(); });
+});
+
+function updateCapPreview() {
+  const t = $("capPrevText");
+  if (!t) return;
+  t.style.color = CAP_COLORS[$("setCapColor").value] || "#ffe500";
+  t.style.fontFamily = '"' + (CAP_FONTS[$("setCapFont").value] || "Segoe UI") + '",sans-serif';
+}
+updateCapPreview();
+
+function applySettings(st) {
+  if (!st) return;
+  if (st.language && $("setLang")) $("setLang").value = st.language;
+  if (st.rate && $("setRate")) $("setRate").value = st.rate;
+  if (st.captionColor && $("setCapColor")) $("setCapColor").value = st.captionColor;
+  if (st.privacy && $("setPrivacy")) $("setPrivacy").value = st.privacy;
+  if ($("setKids")) $("setKids").value = st.madeForKids ? "yes" : "no";
+  if (st.category) selectCardByName("catStrip", st.category);
+  if (st.tone) selectCardByName("toneStrip", st.tone);
+  updateCapPreview();
+}
+function selectCardByName(stripId, name) {
+  const el = $(stripId);
+  if (!el) return;
+  const card = [...el.querySelectorAll(".vcard")].find(c => c.dataset.name === name);
+  if (card) {
+    el.querySelectorAll(".vcard").forEach(c => c.classList.remove("sel"));
+    card.classList.add("sel");
+  }
+}
+
+// ---------- Tekli video üretimi ----------
+$("singleProduceBtn")?.addEventListener("click", async () => {
+  const btn = $("singleProduceBtn");
+  btn.disabled = true;
+  await saveSettingsNow();
+  prodShow("Tekli video üretiliyor");
+  try {
+    const { jobId } = await api("/api/single/produce", "POST", {
+      category: selectedCardName("catStrip") || "İlginç Bilgiler",
+      tone: selectedCardName("toneStrip") || "Otomatik",
+      seconds: selVal($("singleDurSel")) || 45,
+      idea: $("topicInput").value.trim(),
+    });
+    const result = await pollJob(jobId);
+    topProgress(100);
+    toast(`"${result.title}" hazır — Geçmiş sayfasında izleyebilirsin.`);
+    loadState();
+  } catch (e) {
+    if (!e.cancelled) toast("Üretim hatası: " + e.message, "err");
+  }
+  prodHide();
+  btn.disabled = false;
+});
+async function saveSettingsNow() {
+  try { await api("/api/settings", "POST", collectSettings()); } catch {}
+}
+
+// ---------- Seri / Hikâyeler ----------
+let allSeries = [];
+let openSeriesId = null;
+
+function seriesCardEl(s) {
+  const done = s.episodes.filter(e => e.file).length;
+  const pct = Math.round(done / s.episodes.length * 100);
+  const cover = epCover(s);
+  return `<div class="series-card" style="padding:0;overflow:hidden" onclick="openSeries('${s.id}')">
+    <div style="position:relative;height:100px">
+      <img src="assets/${cover}.jpg" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.style.display='none'">
+      <div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(13,13,15,.95))"></div>
+      <b style="position:absolute;left:13px;bottom:9px;right:13px;font-size:13.5px;font-weight:650;text-shadow:0 1px 6px rgba(0,0,0,.8);line-height:1.3">${s.name}</b>
+    </div>
+    <div style="padding:11px 13px 13px">
+      <p class="sub" style="font-size:11.5px;margin-top:0">${s.genre} · ${done}/${s.episodes.length} bölüm üretildi</p>
+      <div class="bar" style="margin-top:8px"><div style="width:${pct}%"></div></div>
+    </div>
+  </div>`;
+}
+function renderSeriesGrid() {
+  const grid = $("seriesGrid");
+  if (!grid) return;
+  grid.innerHTML = allSeries.length
+    ? allSeries.map(seriesCardEl).join("")
+    : '<p class="sub">Henüz hikâye yok — yukarıdan ilk serini oluştur.</p>';
+}
+
+window.openSeries = id => {
+  openSeriesId = id;
+  document.querySelectorAll("#contentPage > .panel, #contentPage > .grid2").forEach(el => el.style.display = "none");
+  $("seriesDetail").style.display = "block";
+  renderDetail();
+  window.scrollTo(0, 0);
+};
+
+function renderDetail() {
+  const s = allSeries.find(x => x.id === openSeriesId);
+  if (!s) return;
+  $("sdName").textContent = s.name;
+  $("sdMeta").textContent = `${s.genre} · ${s.episodes.length} bölüm · ~${s.episodeSeconds || 90} sn`;
+  const done = s.episodes.filter(e => e.file).length;
+  $("sdCount").textContent = `${done}/${s.episodes.length}`;
+  if (s.characters && s.characters.length) {
+    $("sdWorldPanel").style.display = "block";
+    $("sdChars").innerHTML = s.characters.map(c => `
+      <div style="background:#17181c;border:1px solid var(--line);border-radius:11px;padding:13px 15px;margin-bottom:9px">
+        <b style="font-size:13.5px">${c.name}</b> <span style="color:var(--muted);font-size:12px">— ${c.role || ""}</span>
+        <p style="font-size:12px;color:var(--muted);margin-top:5px;line-height:1.55">${c.appearance_en || ""}</p>
+      </div>`).join("") +
+      (s.world_card_en ? `<div style="background:#17181c;border:1px solid var(--line);border-radius:11px;padding:13px 15px"><b style="font-size:13px">Mekân ve atmosfer</b><p style="font-size:12px;color:var(--muted);margin-top:5px;line-height:1.55">${s.world_card_en}</p></div>` : "");
+  }
+  renderEpisodesPage(s, epPage);
+}
+
+const EP_PAGE_SIZE = 2;
+let epPage = 0;
+
+function epCover(s) {
+  const covers = { "Korku ve Gerilim": "mystery", "Gizem": "curious", "Bilim Kurgu": "space", "Karanlık Fantastik": "fairy" };
+  return covers[s.genre] || "mystery";
+}
+
+window.epGoPage = n => {
+  const s = allSeries.find(x => x.id === openSeriesId);
+  if (!s) return;
+  const pages = Math.ceil(s.episodes.length / EP_PAGE_SIZE);
+  epPage = Math.max(0, Math.min(pages - 1, n));
+  renderEpisodesPage(s, epPage);
+};
+
+function renderEpisodesPage(s, page) {
+  const pages = Math.ceil(s.episodes.length / EP_PAGE_SIZE);
+  const items = s.episodes.slice(page * EP_PAGE_SIZE, page * EP_PAGE_SIZE + EP_PAGE_SIZE);
+  const cover = epCover(s);
+  $("sdEpisodes").innerHTML = `<div style="display:flex;flex-direction:column;gap:14px">` + items.map(e => `
+    <div style="background:#17181c;border:1px solid var(--line);border-radius:13px;overflow:hidden">
+      <div style="position:relative;height:130px">
+        <img src="assets/${cover}.jpg" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.style.display='none'">
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 20%,rgba(10,10,14,.92))"></div>
+        <div style="position:absolute;left:12px;bottom:9px;right:12px;display:flex;align-items:center;gap:9px">
+          <span style="width:30px;height:30px;border-radius:8px;background:var(--accent);color:#001018;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0">${e.number}</span>
+          <b style="font-size:13.5px;text-shadow:0 1px 6px rgba(0,0,0,.8)">${e.title || "Bölüm " + e.number}</b>
+        </div>
+        ${e.file ? '<span class="status ok" style="position:absolute;top:9px;right:9px">HAZIR</span>' : ""}
+      </div>
+      <div style="padding:12px 14px">
+        <p style="font-size:12px;color:var(--muted);line-height:1.55;min-height:54px">${e.summary || e.synopsis || ""}</p>
+        ${e.file
+          ? `<video class="video-inline" controls preload="metadata" src="/media/${encodeURIComponent(e.file)}"></video>`
+          : `<button class="btn-primary" style="width:100%;justify-content:center;margin-top:4px;padding:8px;font-size:12.5px" onclick="produceEp('${s.id}',${e.number},this)">Bölümü üret</button>`}
+      </div>
+    </div>`).join("") + `</div>` +
+    (pages > 1 ? `<div style="display:flex;gap:7px;justify-content:center;margin-top:16px">` +
+      Array.from({ length: pages }, (_, i) => `<button onclick="epGoPage(${i})" style="min-width:34px;height:34px;border-radius:9px;border:1px solid ${i === page ? "var(--accent)" : "var(--line)"};background:${i === page ? "rgba(76,194,255,.15)" : "var(--input)"};color:${i === page ? "var(--accent)" : "var(--muted)"};font-size:13px;font-weight:650;cursor:pointer">${i + 1}</button>`).join("") + `</div>` : "");
+}
+
+window.produceEp = async (seriesId, number, btn) => {
+  btn.disabled = true;
+  btn.textContent = "Üretiliyor…";
+  await saveSettingsNow();
+  prodShow(`Bölüm ${number} üretiliyor`);
+  try {
+    const { jobId } = await api("/api/episode/produce", "POST", { seriesId, number });
+    const result = await pollJob(jobId);
+    topProgress(100);
+    toast(`"${result.title}" hazır — ${Math.round(result.duration)} sn, ${result.scenes} sahne.`);
+    await refreshSeries();
+    renderDetail();
+  } catch (e) {
+    if (!e.cancelled) toast("Üretim hatası: " + e.message, "err");
+    btn.disabled = false;
+    btn.textContent = "Üret";
+  }
+  prodHide();
+};
+
+async function createPlan() {
+  const btn = $("planBtn");
+  btn.disabled = true;
+  prodShow("Hikâye evreni kuruluyor");
+  try {
+    const { jobId } = await api("/api/series/plan", "POST", {
+      genre: selectedCardName("genreStrip") || "Korku ve Gerilim",
+      episodeCount: selVal($("epCountSel")) || 10,
+      episodeSeconds: selVal($("epDurSel")) || 90,
+      idea: $("ideaInput").value.trim(),
+    });
+    const series = await pollJob(jobId);
+    topProgress(100);
+    toast(`"${series.name}" hazır — hikâye sayfası açılıyor.`);
+    await refreshSeries();
+    openSeries(series.id);
+  } catch (e) {
+    if (!e.cancelled) toast("Plan hatası: " + e.message, "err");
+  }
+  prodHide();
+  btn.disabled = false;
+}
+$("planBtn")?.addEventListener("click", createPlan);
+$("backToSeries")?.addEventListener("click", () => {
+  $("seriesDetail").style.display = "none";
+  document.querySelectorAll("#contentPage > .panel, #contentPage > .grid2").forEach(el => el.style.display = "");
+  refreshSeries();
+});
+
+async function refreshSeries() {
+  try { allSeries = await api("/api/series/list"); } catch { allSeries = []; }
+  renderSeriesGrid();
+  renderStudioSeries();
+}
+
+// ---------- Stüdyo: hızlı üretim ----------
+$("produceBtn")?.addEventListener("click", async () => {
+  const btn = $("produceBtn");
+  btn.disabled = true;
+  await saveSettingsNow();
+  prodShow("Sıradaki bölüm üretiliyor");
+  try {
+    const { jobId } = await api("/api/episode/produce", "POST", {});
+    const result = await pollJob(jobId);
+    topProgress(100);
+    toast(`"${result.title}" hazır.`);
+    loadState();
+  } catch (e) {
+    if (!e.cancelled) toast("Üretim hatası: " + e.message, "err");
+  }
+  prodHide();
+  btn.disabled = false;
+});
+
+// ---------- Zamanlama ----------
+const SLOT_LABELS = ["Sabah yayını", "Öğle yayını", "Akşam yayını"];
+const SLOT_DEFAULTS = ["09:30", "12:30", "19:30"];
+let savedTimes = ["12:30", "19:30"];
+
+function renderSlots(count, times) {
+  const grid = $("slotGrid");
+  if (!grid) return;
+  grid.innerHTML = Array.from({ length: count }, (_, i) => `
+    <div class="slot"><span class="status">${i + 1}. SLOT</span><br>
+    <input type="text" class="slotInput" data-i="${i}" value="${times[i] || SLOT_DEFAULTS[i] || "19:30"}">
+    <p>${SLOT_LABELS[i] || "Yayın"}</p></div>`).join("");
+}
+
+$("schedCount")?.addEventListener("change", () => {
+  renderSlots(selVal($("schedCount")) || 1, readSlotInputs());
+});
+
+function readSlotInputs() {
+  return [...document.querySelectorAll(".slotInput")].map(el => el.value.trim()).filter(t => /^\d{1,2}:\d{2}$/.test(t));
+}
+
+async function loadSched() {
+  if (schedDirty) {
+    try { const sc2 = await api("/api/schedule"); updateAutoUI(sc2.enabled, sc2.times); } catch {}
+    return;
+  }
+  try {
+    const sc = await api("/api/schedule");
+    savedTimes = sc.times || savedTimes;
+    const count = sc.count || savedTimes.length || 1;
+    $("schedCount").value = String(count);
+    if (sc.days) $("schedDays").value = sc.days;
+    renderSlots(count, savedTimes);
+    updateAutoUI(sc.enabled, sc.times);
+    setTimeout(() => setSchedDirty(false), 0);
+  } catch {}
+}
+function updateAutoUI(enabled, times) {
+  const b = $("autoBtn");
+  const st = $("autoStatus");
+  if (b) b.textContent = enabled ? "Otomatiği durdur" : "Otomatiği başlat";
+  if (st) {
+    st.textContent = enabled ? "OTOMATİK AÇIK" : "OTOMATİK KAPALI";
+    st.classList.toggle("ok", !!enabled);
+    st.classList.toggle("off", !enabled);
+  }
+  const desc = $("autoDesc");
+  if (desc) desc.textContent = enabled
+    ? `Açık — ${(times || []).join(" ve ")} saatlerinde sıradaki bölüm üretilecek.`
+    : "Açıkken, Zamanlama sayfasındaki saatlerde sıradaki bölüm kendiliğinden üretilir.";
+  const next = nextSlot(times || []);
+  if ($("kpiNext")) $("kpiNext").textContent = enabled && next ? next : "—";
+}
+function nextSlot(times) {
+  const now = new Date();
+  const cur = now.getHours() * 60 + now.getMinutes();
+  const mins = times.map(t => {
+    const [h, m] = t.split(":").map(Number);
+    return h * 60 + m;
+  }).filter(x => !isNaN(x)).sort((a, b) => a - b);
+  if (!mins.length) return null;
+  const next = mins.find(m => m > cur);
+  const t = next !== undefined ? next : mins[0];
+  const suffix = next !== undefined ? "bugün" : "yarın";
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")} ${suffix}`;
+}
+let schedDirty = false;
+function setSchedDirty(dirty) {
+  schedDirty = dirty;
+  const b = $("schedSaveBtn");
+  if (!b) return;
+  b.disabled = !dirty;
+  b.style.opacity = dirty ? "1" : ".45";
+}
+// herhangi bir zamanlama kontrolü değişince Kaydet aktifleşir
+document.getElementById("schedulePage")?.addEventListener("input", () => setSchedDirty(true));
+document.getElementById("schedulePage")?.addEventListener("change", () => setSchedDirty(true));
+
+$("schedSaveBtn")?.addEventListener("click", async () => {
+  const times = readSlotInputs();
+  await api("/api/schedule", "POST", {
+    times,
+    count: selVal($("schedCount")),
+    days: $("schedDays").value,
+  });
+  setSchedDirty(false);
+  const fl = $("schedStatus");
+  fl.style.opacity = "1";
+  setTimeout(() => fl.style.opacity = "0", 2200);
+  const sc = await api("/api/schedule");
+  updateAutoUI(sc.enabled, sc.times);
+});
+$("autoBtn")?.addEventListener("click", async () => {
+  const sc = await api("/api/schedule");
+  await api("/api/schedule", "POST", { enabled: !sc.enabled });
+  const updated = await api("/api/schedule");
+  updateAutoUI(updated.enabled, updated.times);
+  toast(updated.enabled ? "Otomatik üretim açıldı — saatleri Zamanlama sayfasında görebilirsin." : "Otomatik üretim durduruldu.");
+});
+
+// ---------- YouTube ----------
+async function refreshYoutube() {
+  const pill = $("channelPill");
+  try {
+    const ch = await api("/api/youtube/channel");
+    $("ytStatus").textContent = "BAĞLI";
+    $("ytStatus").classList.remove("off");
+    $("ytStatus").classList.add("ok");
+    $("ytTitle").textContent = ch.title;
+    $("ytText").textContent = "Kanal bağlı — videolar bu kanala yüklenebilir.";
+    $("ytBtn").textContent = "Bağlantıyı kes";
+    const av = $("ytAvatar");
+    if (ch.thumbnail) { av.src = ch.thumbnail; av.style.display = "block"; }
+    const link = $("ytChannelLink");
+    if (ch.customUrl) { link.href = "https://youtube.com/" + ch.customUrl; link.style.display = "inline-block"; }
+    else if (ch.id) { link.href = "https://youtube.com/channel/" + ch.id; link.style.display = "inline-block"; }
+    $("subs").textContent = Number(ch.subscribers).toLocaleString("tr");
+    $("views").textContent = Number(ch.views).toLocaleString("tr");
+    $("vids").textContent = ch.videos;
+    if (pill) { pill.classList.add("on"); pill.innerHTML = '<span class="dot"></span> ' + ch.title; }
+  } catch {
+    $("ytStatus").textContent = "BAĞLI DEĞİL";
+    $("ytStatus").classList.add("off");
+    $("ytStatus").classList.remove("ok");
+    $("ytTitle").textContent = "YouTube kanalını bağla";
+    $("ytText").textContent = "Otomatik yükleme ve kanal istatistikleri için Google hesabınla bağlan.";
+    $("ytBtn").textContent = "YouTube'a bağlan";
+    const av = $("ytAvatar"); if (av) av.style.display = "none";
+    const lk = $("ytChannelLink"); if (lk) lk.style.display = "none";
+    if (pill) { pill.classList.remove("on"); pill.innerHTML = '<span class="dot"></span> YouTube bağlı değil'; }
+  }
+}
+
+$("ytBtn")?.addEventListener("click", async () => {
+  const st = await api("/api/state");
+  if (st.youtube.connected) {
+    if (confirm("YouTube bağlantısı kesilsin mi?")) {
+      await api("/api/youtube/disconnect", "POST");
+      refreshYoutube();
+    }
+    return;
+  }
+  if (!st.youtube.configured) {
+    toast("YouTube bağlantısı henüz yönetici tarafından ayarlanmadı.", "err");
+    return;
+  }
+  location.href = "/api/youtube/connect";
+});
+
+// OAuth geri dönüşü
+if (location.hash === "#youtube-connected") {
+  setTimeout(() => toast("YouTube kanalı bağlandı."), 400);
+  history.replaceState(null, "", location.pathname);
+} else if (location.hash === "#youtube-error") {
+  setTimeout(() => toast("YouTube bağlantısı başarısız — tekrar dene.", "err"), 400);
+  history.replaceState(null, "", location.pathname);
+}
+
+// ---------- Geçmiş ----------
+let historyData = [];
+let historyFilter = "all";
+
+$("historyFilters")?.addEventListener("click", e => {
+  const b = e.target.closest(".fchip");
+  if (!b) return;
+  document.querySelectorAll("#historyFilters .fchip").forEach(x => x.classList.remove("on"));
+  b.classList.add("on");
+  historyFilter = b.dataset.f;
+  renderHistory(historyData);
+});
+
+function renderHistory(history) {
+  const grid = $("historyGrid");
+  if (!grid) return;
+  let items = history;
+  if (historyFilter === "single") items = history.filter(h => h.series === "Tekli video");
+  else if (historyFilter === "series") items = history.filter(h => h.series !== "Tekli video");
+  else if (historyFilter === "uploaded") items = history.filter(h => h.uploaded);
+  if (!items.length) {
+    grid.innerHTML = '<p class="sub">Bu filtrede video yok. İçerik ve ses sayfasından ilk videonu üret.</p>';
+    return;
+  }
+  grid.innerHTML = items.map(h => `
+    <article class="history-card">
+      <video controls preload="metadata" src="/media/${encodeURIComponent(h.fileName)}"></video>
+      <div class="info">
+        <h3>${h.title}</h3>
+        <p>${new Date(h.date).toLocaleDateString("tr")} · ${Math.round(h.duration)} sn · ${h.series}${h.episode ? " B" + h.episode : ""}</p>
+        <div class="actions" style="margin-top:10px">
+          <span class="status ${h.uploaded ? "ok" : ""}">${h.uploaded ? "YÜKLENDİ" : "YEREL"}</span>
+          ${!h.uploaded
+            ? `<button class="btn-primary" style="padding:6px 11px;font-size:12px" onclick="uploadVideo('${h.fileName}')">YouTube'a yükle</button>`
+            : h.youtubeId ? `<a class="btn-secondary" style="padding:6px 11px;font-size:12px" href="https://youtube.com/shorts/${h.youtubeId}" target="_blank">YouTube'da aç</a>` : ""}
+          <button class="btn-secondary btn-danger" style="padding:6px 11px;font-size:12px" onclick="deleteVideo('${h.fileName}',this)">Sil</button>
+        </div>
+      </div>
+    </article>`).join("");
+}
+
+window.uploadVideo = async fileName => {
+  prodShow("YouTube'a yükleniyor");
+  try {
+    const { jobId } = await api("/api/episode/upload", "POST", { fileName });
+    const r = await pollJob(jobId);
+    topProgress(100);
+    toast("Video yüklendi: " + (r.url || ""));
+    loadState();
+  } catch (e) {
+    toast("Yükleme hatası: " + e.message, "err");
+  }
+  prodHide();
+};
+
+window.deleteVideo = async (fileName, btn) => {
+  if (!confirm("Video dosyası da kalıcı olarak silinsin mi?")) return;
+  await api("/api/history/delete", "POST", { fileName });
+  btn.closest(".history-card").remove();
+  toast("Video silindi.");
+  loadState();
+};
+
+// ---------- Stüdyo: son video kartı ----------
+function renderLastVideo(history) {
+  const title = $("lastVideoTitle");
+  const body = $("lastVideoBody");
+  if (!title || !body) return;
+  if (!history.length) {
+    title.textContent = "Henüz video üretilmedi";
+    body.innerHTML = '<p class="sub">İlk videon üretildiğinde burada görünür — izleyebilir, yükleyebilir veya silebilirsin.</p>';
+    return;
+  }
+  const h = history[0];
+  title.textContent = h.title;
+  body.innerHTML = `
+    <video class="video-inline" controls preload="metadata" src="/media/${encodeURIComponent(h.fileName)}"></video>
+    <div class="actions">
+      ${!h.uploaded
+        ? `<button class="btn-primary" onclick="uploadVideo('${h.fileName}')">YouTube'a yükle</button>`
+        : h.youtubeId ? `<a class="btn-primary" href="https://youtube.com/shorts/${h.youtubeId}" target="_blank">YouTube'da aç</a>` : ""}
+      <button class="btn-secondary" onclick="showPage('historyPage')">Geçmişte gör</button>
+      <button class="btn-secondary btn-danger" onclick="deleteVideo('${h.fileName}',this)">Sil</button>
+    </div>`;
+}
+
+// ---------- Stüdyo: hikâye seçim kartları ----------
+const GENRE_COVERS = { "Korku ve Gerilim": "mystery", "Gizem": "curious", "Bilim Kurgu": "space", "Karanlık Fantastik": "fairy" };
+
+window.activateSeries = async id => {
+  await api("/api/series/activate", "POST", { id });
+  await refreshSeries();
+  renderStudioSeries();
+  const st = await api("/api/state");
+  updateProduceHint(st.series);
+};
+
+function renderStudioSeries() {
+  const box = $("studioSeriesList");
+  if (!box) return;
+  if (!allSeries.length) {
+    box.innerHTML = '<p class="sub">Henüz hikâye yok — "Yeni hikâye" ile başla.</p>';
+    return;
+  }
+  box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px">` + allSeries.map(s => {
+    const done = s.episodes.filter(e => e.file).length;
+    const pct = Math.round(done / s.episodes.length * 100);
+    const cover = GENRE_COVERS[s.genre] || "mystery";
+    return `<div class="vcard${s.active ? " sel" : ""}" style="flex:none" onclick="activateSeries('${s.id}')">
+      <img src="assets/${cover}.jpg" alt="" onerror="this.style.display='none'">
+      <div class="cap">
+        <b style="font-size:12px">${s.name}</b>
+        <span>${done}/${s.episodes.length} bölüm · %${pct}</span>
+        <div style="margin-top:7px;height:4px;border-radius:2px;background:#26282e"><div style="height:100%;width:${pct}%;border-radius:2px;background:var(--accent)"></div></div>
+      </div>
+    </div>`;
+  }).join("") + `</div>`;
+}
+
+function updateProduceHint(series) {
+  const hint = $("produceHint");
+  if (!hint) return;
+  if (!series) {
+    hint.textContent = "Önce yukarıdan bir hikâye seç veya yeni hikâye oluştur.";
+    return;
+  }
+  const nextEp = series.episodes.find(e => !e.file);
+  hint.textContent = nextEp
+    ? `Seçili: "${series.name}" — Bölüm ${nextEp.number}: ${nextEp.title || ""} üretilecek (4-10 dk).`
+    : `"${series.name}" serisi tamamlandı — yeni hikâye oluşturabilirsin.`;
+}
+
+function renderActiveSeries() { renderStudioSeries(); }
+
+function updateSingleSummary(settings) {
+  const el = $("singleSummary");
+  if (!el) return;
+  const cat = settings?.category || "İlginç Bilgiler";
+  const tone = settings?.tone || "Otomatik";
+  const dur = $("singleDurSel")?.selectedOptions?.[0]?.textContent || "45 saniye";
+  el.textContent = `${cat} · ${tone} · ~${dur} — seçimler İçerik ve ses sayfasındaki ayarlardan alınır.`;
+}
+
+$("singleStudioBtn")?.addEventListener("click", async () => {
+  const btn = $("singleStudioBtn");
+  btn.disabled = true;
+  await saveSettingsNow();
+  prodShow("Tekli video üretiliyor");
+  try {
+    const st = await api("/api/state");
+    const { jobId } = await api("/api/single/produce", "POST", {
+      category: st.settings?.category || "İlginç Bilgiler",
+      tone: st.settings?.tone || "Otomatik",
+      seconds: selVal($("singleDurSel")) || 45,
+      idea: "",
+    });
+    const result = await pollJob(jobId);
+    topProgress(100);
+    toast(`"${result.title}" hazır — Geçmiş sayfasında izleyebilirsin.`);
+    loadState();
+  } catch (e) {
+    if (!e.cancelled) toast("Üretim hatası: " + e.message, "err");
+  }
+  prodHide();
+  btn.disabled = false;
+});
+
+// ---------- Genel durum ----------
+async function loadState() {
+  try {
+    const st = await api("/api/state");
+    historyData = st.history || [];
+    renderHistory(historyData);
+    renderLastVideo(historyData);
+    refreshSeries();
+    refreshYoutube();
+    applySettings(st.settings);
+    const today = historyData.filter(h => new Date(h.date).toDateString() === new Date().toDateString()).length;
+    $("kpiToday").textContent = today;
+    $("kpiTotal").textContent = historyData.length;
+    $("todayCount").textContent = today;
+    renderStudioSeries();
+    updateProduceHint(st.series);
+    updateSingleSummary(st.settings);
+  } catch {}
+}
+
+loadState();
+loadSched();
+setInterval(loadSched, 60000);

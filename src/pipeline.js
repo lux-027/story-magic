@@ -1,0 +1,89 @@
+// Bölüm üretim hattı: sahne JSON → TTS → stok klip → FFmpeg → altyazı → final
+const fs = require("fs");
+const path = require("path");
+const { synthesize } = require("./tts");
+const { findClip, download } = require("./stock");
+const fx = require("./videofx");
+const { createEpisodeScenes } = require("./gemini");
+
+const OUT_ROOT = path.join(__dirname, "..", "data", "output");
+
+async function produceEpisode({ keys, series, episode, settings, job }) {
+  const log = (stage, pct) => job.progress(stage, pct);
+  const dir = path.join(OUT_ROOT, `${series.id}-ep${episode.number}`);
+  fs.mkdirSync(dir, { recursive: true });
+
+  log("Sahne senaryosu yazılıyor", 5);
+  let ep;
+  if (settings.singleScenes) {
+    ep = settings.singleScenes;
+  } else {
+    ep = await createEpisodeScenes(keys.gemini, series, episode, settings.extraInstruction, settings.language);
+  }
+  fs.writeFileSync(path.join(dir, "episode.json"), JSON.stringify(ep, null, 2));
+  job.episodeMeta = ep;
+
+  const voice = settings.voice || (settings.language === "en" ? "en-US-ChristopherNeural" : "tr-TR-EmelNeural");
+  const sceneFiles = [];
+  const allWords = [];
+  let offset = 0;
+
+  for (let i = 0; i < ep.scenes.length; i++) {
+    if (job.isCancelled && job.isCancelled()) throw new Error("İptal edildi");
+    const sc = ep.scenes[i];
+    const base = `scene${sc.scene_id || i + 1}`;
+    log(`Sahne ${i + 1}/${ep.scenes.length}: seslendirme`, 10 + Math.round((i / ep.scenes.length) * 60));
+
+    const audioPath = path.join(dir, base + ".mp3");
+    const { words } = await synthesize(sc.narration_or_dialogue, voice, sc.voice_emotion, audioPath, settings.rate);
+    const audioDur = (await fx.probeDuration(audioPath)) || sc.duration || 8;
+    const dur = Math.max(2.5, audioDur);
+    for (const w of words) allWords.push({ word: w.word, start: w.start + offset, end: w.end + offset });
+
+    log(`Sahne ${i + 1}/${ep.scenes.length}: görüntü`, 12 + Math.round((i / ep.scenes.length) * 60));
+    const clipInfo = await findClip({
+      pixabayKey: keys.pixabay, pexelsKey: keys.pexels,
+      query: sc.stock_query, altQuery: series.genre, minDuration: dur,
+    });
+    let videoPath;
+    if (clipInfo) {
+      const rawPath = path.join(dir, base + "-raw.mp4");
+      await download(clipInfo.directUrl, rawPath);
+      videoPath = path.join(dir, base + "-v.mp4");
+      await fx.normalizeClip(rawPath, videoPath, dur);
+      fs.unlink(rawPath, () => {});
+    } else {
+      // klip bulunamazsa koyu atmosfer arka planı
+      videoPath = path.join(dir, base + "-v.mp4");
+      await fx.run(["-y", "-f", "lavfi", "-i", `color=c=0x0a0f18:s=1080x1920:r=30`, "-t", dur.toFixed(3), "-c:v", "libx264", "-preset", "veryfast", videoPath]);
+    }
+
+    const muxed = path.join(dir, base + ".mp4");
+    await fx.muxScene(videoPath, audioPath, muxed, dur);
+    sceneFiles.push(muxed);
+    offset += dur;
+  }
+
+  if (job.isCancelled && job.isCancelled()) throw new Error("İptal edildi");
+  log("Sahneler birleştiriliyor", 78);
+  const joined = path.join(dir, "joined.mp4");
+  await fx.concatScenes(sceneFiles, joined);
+
+  log("Altyazılar işleniyor", 88);
+  const finalName = `${series.name.replace(/[^\wçğıöşüÇĞİÖŞÜ -]/g, "").trim().slice(0, 40)} - Bölüm ${episode.number}.mp4`;
+  const finalPath = path.join(OUT_ROOT, finalName);
+  if (settings.captions !== false && allWords.length > 0) {
+    const ass = fx.buildAss(allWords, settings.captionColor || "Sarı", settings.captionFont || "Arial", offset);
+    await fx.burnSubtitles(joined, ass, finalPath);
+  } else {
+    fs.copyFileSync(joined, finalPath);
+  }
+
+  log("Bölüm hazır", 100);
+  return {
+    file: finalPath, fileName: finalName, duration: offset,
+    title: ep.title, description: ep.description, tags: ep.tags, scenes: ep.scenes.length,
+  };
+}
+
+module.exports = { produceEpisode, OUT_ROOT };

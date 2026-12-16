@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<title>MagicStory — Otomatik Shorts Stüdyosu</title>
+<style>
+:root{
+  --bg:#0d0d0f; --layer:#141416; --card:#191a1e; --card-2:#1f2126;
+  --input:#202228; --line:#2b2d33; --line-hover:#43464e;
+  --text:#f5f6f8; --muted:#9a9da6; --accent:#4cc2ff; --accent-dark:#0078d4;
+  --ok:#3fb950; --warn:#d29922; --err:#f47067;
+  --radius:14px; --radius-sm:9px;
+  --shadow:0 10px 24px rgba(0,0,0,.35);
+  --font:"Segoe UI",system-ui,-apple-system,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;font-family:var(--font)}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;
+  background-image:radial-gradient(1200px 500px at 80% -10%,rgba(0,120,212,.09),transparent 60%),
+                   radial-gradient(900px 400px at 0% -10%,rgba(76,194,255,.05),transparent 55%)}
+::selection{background:rgba(76,194,255,.3)}
+/* ---- Üst bar ---- */
+header{height:58px;display:flex;align-items:center;gap:13px;padding:0 26px;position:sticky;top:0;z-index:40;
+  background:rgba(13,13,15,.78);backdrop-filter:blur(18px) saturate(1.4);border-bottom:1px solid var(--line)}
+header img{height:32px;border-radius:8px}
+header .brand{font-size:19px;font-weight:750;letter-spacing:.3px;
+  background:linear-gradient(90deg,#4cc2ff,#b78cff,#ff7ad9,#4cc2ff);background-size:300% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  animation:magicShimmer 7s linear infinite;
+  filter:drop-shadow(0 0 14px rgba(150,120,255,.35))}
+@keyframes magicShimmer{to{background-position:300% 0}}
+header .tagline{font-size:12px;color:var(--muted);border-left:1px solid var(--line);padding-left:13px}
+header .spacer{flex:1}
+.channel-pill{display:flex;align-items:center;gap:8px;background:var(--input);
+  border:1px solid var(--line);border-radius:20px;padding:6px 14px;font-size:12.5px;color:var(--muted);cursor:pointer;transition:border-color .15s}
+.channel-pill:hover{border-color:var(--line-hover)}
+.channel-pill .dot{width:8px;height:8px;border-radius:50%;background:#555;transition:background .3s}
+.channel-pill.on .dot{background:var(--ok);box-shadow:0 0 8px rgba(63,185,80,.6)}
+/* ---- Sayfa düzeni ---- */
+main{flex:1;overflow-y:auto;padding:26px 28px 96px}
+.page{max-width:1140px;margin:0 auto;animation:fadeUp .3s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+h1{font-size:26px;font-weight:700;letter-spacing:-.3px}
+.sub{color:var(--muted);font-size:13.5px;margin-top:5px;line-height:1.55}
+.app-page{display:none}.app-page.active{display:block}
+/* ---- Kartlar ---- */
+.panel{background:linear-gradient(180deg,var(--card),var(--card-2));border:1px solid var(--line);border-radius:var(--radius);
+  padding:20px;margin-bottom:16px;box-shadow:var(--shadow)}
+.panel-head{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+.panel-head .badge{width:42px;height:42px;border-radius:11px;flex-shrink:0;
+  background:linear-gradient(140deg,rgba(76,194,255,.18),rgba(0,120,212,.08));
+  border:1px solid rgba(76,194,255,.16);
+  display:flex;align-items:center;justify-content:center;color:var(--accent)}
+.panel-head h2{font-size:15.5px;font-weight:650}
+.panel-head p{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.45}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:1000px){.grid2{grid-template-columns:1fr}}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+/* ---- Mod seçici ---- */
+.mode-seg{display:inline-flex;background:var(--input);border:1px solid var(--line);
+  border-radius:12px;padding:4px;margin:20px 0 24px;gap:4px}
+.mode-seg button{border:none;display:inline-flex;align-items:center;gap:8px;background:transparent;color:var(--muted);
+  font-size:13.5px;font-weight:600;padding:9px 24px;border-radius:9px;cursor:pointer;transition:all .15s}
+.mode-seg button:hover{color:var(--text)}
+.mode-seg button.active{background:var(--accent-dark);color:#fff;box-shadow:0 2px 8px rgba(0,120,212,.35)}
+/* ---- Görsel kart listeleri ---- */
+.cardlabel{font-size:12px;font-weight:650;color:#c9ccd3;margin:18px 0 10px;letter-spacing:.6px;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.cardlabel .help{width:16px;height:16px;border-radius:50%;background:#2e3138;color:#aab;font-size:10px;
+  display:inline-flex;align-items:center;justify-content:center;cursor:help;text-transform:none}
+.strip{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 14px;scrollbar-width:thin}
+.strip::-webkit-scrollbar{height:8px}
+.strip::-webkit-scrollbar-thumb{background:#33363d;border-radius:4px}
+.vcard{flex:0 0 160px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;
+  overflow:hidden;cursor:pointer;transition:transform .16s cubic-bezier(.2,.9,.3,1.2),border-color .14s,box-shadow .16s;position:relative}
+.vcard:hover{transform:translateY(-4px);border-color:var(--line-hover);box-shadow:var(--shadow)}
+.vcard:active{transform:translateY(-1px) scale(.98)}
+.vcard img{width:100%;height:88px;object-fit:cover;display:block}
+.vcard .cap{padding:9px 11px 11px}
+.vcard .cap b{font-size:12.5px;font-weight:600;display:block;line-height:1.35}
+.vcard .cap span{font-size:11px;color:var(--muted);display:block;margin-top:2px}
+.vcard.sel{border-color:var(--accent);box-shadow:0 0 0 1.5px var(--accent),0 6px 18px rgba(0,120,212,.25)}
+.vcard.sel::after{content:"✓";position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:50%;
+  background:var(--accent);color:#001018;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
+/* ---- Form elemanları ---- */
+.fselect{appearance:none;-webkit-appearance:none;background:var(--input) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239a9da6' stroke-width='2.4' stroke-linecap='round'><path d='M6 9l6 6 6-6'/></svg>") no-repeat right 12px center;
+  border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--text);font-size:13px;
+  padding:9px 36px 9px 12px;cursor:pointer;min-width:180px;transition:border-color .14s}
+.fselect:hover{border-color:var(--line-hover)}
+.fselect:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(76,194,255,.15)}
+textarea,input[type=text]{background:var(--input);border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--text);
+  width:100%;padding:11px 13px;font-size:13.5px;transition:border-color .14s,box-shadow .14s}
+textarea{resize:vertical;min-height:70px;line-height:1.5}
+textarea:focus,input[type=text]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(76,194,255,.15)}
+input::placeholder,textarea::placeholder{color:#5f626b}
+/* ---- Butonlar ---- */
+.btn-primary{display:inline-flex;align-items:center;gap:8px;background:linear-gradient(180deg,#2fa4e8,var(--accent-dark));
+  color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:var(--radius-sm);font-size:13.5px;font-weight:650;
+  padding:10px 18px;cursor:pointer;box-shadow:0 2px 10px rgba(0,120,212,.3);transition:filter .13s,transform .08s;text-decoration:none}
+.btn-primary:hover{filter:brightness(1.12)}
+.btn-primary:active{transform:scale(.97)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;filter:none}
+.btn-secondary{display:inline-flex;align-items:center;gap:7px;background:var(--input);color:var(--text);border:1px solid var(--line);
+  border-radius:var(--radius-sm);font-size:13px;font-weight:600;padding:9px 15px;cursor:pointer;transition:all .13s;text-decoration:none}
+.btn-secondary:hover{background:#2a2d33;border-color:var(--line-hover)}
+.btn-secondary:disabled{opacity:.5;cursor:not-allowed}
+.btn-danger{background:rgba(244,112,103,.12);color:var(--err);border-color:rgba(244,112,103,.3)}
+.btn-danger:hover{background:rgba(244,112,103,.2);border-color:rgba(244,112,103,.5)}
+/* ---- Alt navigasyon ---- */
+nav{position:fixed;bottom:0;left:0;right:0;height:66px;background:rgba(11,11,13,.9);backdrop-filter:blur(20px) saturate(1.4);
+  border-top:1px solid var(--line);display:flex;justify-content:center;gap:4px;z-index:40}
+nav button{background:none;border:none;color:var(--muted);font-size:11.5px;font-weight:550;width:98px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:11px;margin:7px 0;transition:color .13s,background .13s}
+nav button .ic{display:flex}
+nav button:hover{color:var(--text);background:rgba(255,255,255,.045)}
+nav button.active{color:var(--accent)}
+/* ---- Stüdyo ---- */
+.hero{background:linear-gradient(120deg,rgba(0,120,212,.16),rgba(0,120,212,.03) 55%,transparent),linear-gradient(180deg,var(--card),var(--card-2));
+  border:1px solid rgba(76,194,255,.22);border-radius:16px;padding:24px;display:flex;justify-content:space-between;align-items:center;
+  margin:18px 0;box-shadow:var(--shadow)}
+.hero h2{font-size:20px;font-weight:700;letter-spacing:-.2px}
+.hero p{color:#b6b9c1;font-size:13px;margin-top:6px;line-height:1.5}
+.hero .bignum{font-size:40px;font-weight:750;color:var(--accent);letter-spacing:-1px;flex-shrink:0;margin-left:20px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px;align-items:center}
+.kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:0 0 16px}
+.kpi{background:linear-gradient(180deg,var(--card),var(--card-2));border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--shadow)}
+.kpi span{font-size:11.5px;color:var(--muted);font-weight:600;letter-spacing:.5px;text-transform:uppercase}
+.kpi b{display:block;font-size:26px;margin-top:8px;font-weight:700;letter-spacing:-.5px}
+.status{font-size:10.5px;font-weight:700;letter-spacing:.8px;padding:4px 10px;border-radius:20px;
+  background:rgba(76,194,255,.14);color:#7fd1ff;border:1px solid rgba(76,194,255,.25)}
+.status.off{background:#2a2c31;color:#8b8e96;border-color:transparent}
+.status.ok{background:rgba(63,185,80,.14);color:#6fd98a;border-color:rgba(63,185,80,.3)}
+/* ---- Zamanlama ---- */
+.slot-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:8px}
+.slot{background:#17181c;border:1px solid var(--line);border-radius:11px;padding:14px}
+.slot input{width:90px;font-size:19px;font-weight:650;background:transparent;border:none;border-bottom:1.5px solid var(--line);color:var(--text);padding:2px 0;margin:8px 0 6px}
+.slot input:focus{outline:none;border-bottom-color:var(--accent)}
+.slot p{font-size:12px;color:var(--muted)}
+/* ---- Geçmiş ---- */
+.history-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.history-card{background:linear-gradient(180deg,var(--card),var(--card-2));border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+.history-card video{width:100%;height:190px;object-fit:cover;display:block;background:#000}
+.history-card .info{padding:14px}
+.history-card h3{font-size:13.5px;font-weight:650;line-height:1.4}
+.history-card p{font-size:11.5px;color:var(--muted);margin-top:5px}
+.filter-chips{display:flex;gap:8px;margin:16px 0}
+.fchip{background:var(--input);border:1px solid var(--line);border-radius:18px;padding:7px 15px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .13s}
+.fchip:hover{color:var(--text);border-color:var(--line-hover)}
+.fchip.on{background:rgba(76,194,255,.15);color:var(--accent);border-color:rgba(76,194,255,.4)}
+/* ---- Seri ---- */
+.series-only{display:none}
+body.mode-series .series-only{display:block}
+body.mode-series .single-only{display:none}
+.epcard{background:#17181c;border:1px solid var(--line);border-radius:12px;padding:15px 17px;margin-bottom:10px;display:flex;gap:15px}
+.epnum{width:44px;height:44px;border-radius:11px;background:rgba(76,194,255,.12);color:var(--accent);
+  font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.epcard b{font-size:13.5px}
+.epcard p{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.55}
+.video-inline{width:100%;border-radius:10px;margin-top:10px}
+.series-card{cursor:pointer;background:linear-gradient(180deg,var(--card),var(--card-2));border:1px solid var(--line);
+  border-radius:14px;padding:18px;transition:transform .15s,border-color .14s,box-shadow .15s}
+.series-card:hover{transform:translateY(-3px);border-color:var(--line-hover);box-shadow:var(--shadow)}
+.series-card .bar{margin-top:12px;height:5px;border-radius:3px;background:#26282e}
+.series-card .bar div{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent-dark),var(--accent))}
+/* ---- Üretim durumu (yüklenme paneli) ---- */
+#prodOverlay{position:fixed;inset:0;background:rgba(8,8,10,.72);backdrop-filter:blur(6px);z-index:60;
+  display:none;align-items:center;justify-content:center;animation:fadeIn .2s ease}
+#prodOverlay.show{display:flex}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.prod-card{background:linear-gradient(180deg,#1d1f24,#17181c);border:1px solid var(--line-hover);border-radius:18px;
+  padding:30px 34px;width:430px;max-width:92vw;box-shadow:0 24px 64px rgba(0,0,0,.6)}
+.prod-card h3{font-size:17px;font-weight:700}
+.prod-card .psub{font-size:12.5px;color:var(--muted);margin-top:4px}
+.prod-ring{display:flex;align-items:center;gap:18px;margin:20px 0 6px}
+.ring{width:64px;height:64px;flex-shrink:0}
+.ring circle{fill:none;stroke-width:5}
+.ring .bg{stroke:#2a2d33}
+.ring .fg{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .5s ease;transform:rotate(-90deg);transform-origin:center}
+.ringpct{font-size:26px;font-weight:750;letter-spacing:-1px}
+.ringpct small{font-size:12px;color:var(--muted);font-weight:500;display:block;letter-spacing:0}
+.pbar{height:6px;border-radius:3px;background:#26282e;overflow:hidden;margin-top:8px}
+.pbar div{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent-dark),var(--accent));transition:width .5s ease}
+.psteps{margin-top:16px;display:flex;flex-direction:column;gap:9px}
+.pstep{display:flex;align-items:center;gap:11px;font-size:13px;color:#6a6d75;transition:color .3s}
+.pstep .sdot{width:20px;height:20px;border-radius:50%;border:2px solid #3a3d44;display:flex;align-items:center;justify-content:center;
+  font-size:10px;flex-shrink:0;transition:all .3s}
+.pstep.run{color:var(--text)}
+.pstep.run .sdot{border-color:var(--accent);animation:pulse 1.2s infinite}
+.pstep.done{color:#8f929b}
+.pstep.done .sdot{border-color:var(--ok);background:rgba(63,185,80,.15);color:var(--ok)}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(76,194,255,.35)}50%{box-shadow:0 0 0 5px rgba(76,194,255,0)}}
+/* ---- Bildirim (toast) ---- */
+#toasts{position:fixed;bottom:84px;right:22px;z-index:70;display:flex;flex-direction:column;gap:10px}
+.toast{background:#22242a;border:1px solid var(--line-hover);border-radius:12px;padding:13px 18px;font-size:13px;
+  box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:360px;animation:toastIn .25s cubic-bezier(.2,.9,.3,1.2);line-height:1.5}
+.toast.err{border-color:rgba(244,112,103,.5);background:#2a1c1c}
+.toast.ok{border-color:rgba(63,185,80,.4)}
+@keyframes toastIn{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+/* ---- Çeşitli ---- */
+.capprev{margin-top:14px;height:88px;border-radius:11px;border:1px solid var(--line);position:relative;overflow:hidden;
+  background:linear-gradient(160deg,#2c4a6b,#152238 55%,#0b1526);display:flex;align-items:center;justify-content:center}
+.capprev .mnt{position:absolute;bottom:0;left:0;right:0;height:30px;background:#0b1b3f;opacity:.9;
+  clip-path:polygon(0 100%,0 55%,14% 20%,30% 60%,47% 8%,65% 55%,80% 30%,100% 65%,100% 100%)}
+.capprev b{position:relative;font-size:24px;letter-spacing:.5px;font-weight:900;text-transform:uppercase;
+  text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,0 3px 8px rgba(0,0,0,.7)}
+.capprev .tag{position:absolute;top:7px;left:10px;font-size:9px;font-weight:600;color:rgba(255,255,255,.65);letter-spacing:1px}
+.icv{width:19px;height:19px;flex-shrink:0}
+#topbar{position:fixed;top:0;left:0;right:0;height:3px;z-index:80;pointer-events:none}
+#topbar .fill{height:100%;width:0%;background:linear-gradient(90deg,var(--accent-dark),var(--accent));transition:width .4s}
+.progress-note{background:rgba(0,120,212,.1);border:1px solid rgba(76,194,255,.25);color:#9fd6ff;font-size:12.5px;border-radius:9px;padding:10px 13px;margin-top:12px;display:none;line-height:1.5}
+.progress-note.err{background:rgba(244,112,103,.09);border-color:rgba(244,112,103,.4);color:#f0a8a8}
+.saved-flash{font-size:12px;color:var(--ok);opacity:0;transition:opacity .3s;margin-left:10px}
+a{color:var(--accent)}
+@media(max-width:800px){.kpi-grid,.slot-grid{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}.hero .bignum{margin-left:0}}
+</style>
+</head>
+<body class="mode-single">
+<div id="topbar"><div class="fill"></div></div>
+<header>
+  <img src="assets/logo.svg" onerror="this.style.display='none'" alt="">
+  <span class="brand">MagicStory</span>
+  <span class="tagline">Otomatik Shorts stüdyosu</span>
+  <div class="spacer"></div>
+  <div class="channel-pill" id="channelPill" onclick="showPage('youtubePage')"><span class="dot"></span> YouTube bağlı değil</div>
+</header>
+
+<main>
+<!-- ============ STÜDYO ============ -->
+<section class="page app-page active" id="studioPage">
+  <h1>Stüdyo</h1>
+  <p class="sub">Kanalının üretim merkezi — durum, hızlı üretim ve son videon.</p>
+
+  <div class="hero">
+    <div>
+      <span class="status off" id="autoStatus">OTOMATİK KAPALI</span>
+      <h2 style="margin-top:10px">Günlük otomatik üretim</h2>
+      <p id="autoDesc">Açıkken, Zamanlama sayfasındaki saatlerde sıradaki bölüm kendiliğinden üretilir.</p>
+      <div class="actions">
+        <button class="btn-primary" id="autoBtn">Otomatiği başlat</button>
+        <button class="btn-secondary" onclick="showPage('schedulePage')">Saatleri ayarla</button>
+      </div>
+    </div>
+    <div class="bignum" id="todayCount">0</div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi"><span>Bugün üretilen</span><b id="kpiToday">0</b></div>
+    <div class="kpi"><span>Toplam video</span><b id="kpiTotal">0</b></div>
+    <div class="kpi"><span>Sıradaki üretim</span><b id="kpiNext" style="font-size:19px">—</b></div>
+  </div>
+
+  <div class="grid2">
+    <div>
+      <div class="panel">
+        <div class="panel-head">
+          <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="M3 9l16.6-4.6.9 4.6"/><path d="M7.5 5l3 4.2M12.7 3.6l3 4.2"/></svg></div>
+          <div><h2>Tekli video üretimi</h2><p id="singleSummary">—</p></div>
+        </div>
+        <div class="actions" style="margin-top:4px">
+          <button class="btn-primary" id="singleStudioBtn">Tekli video üret</button>
+          <button class="btn-secondary" onclick="showPage('contentPage')">Kategoriyi değiştir</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v15.5H6.5A2.5 2.5 0 004 21z"/><path d="M4 18.5A2.5 2.5 0 016.5 16H20"/></svg></div>
+          <div><h2>Hikâye üretimi</h2><p>Bir hikâye seç — sıradaki bölümü onunla üretirsin.</p></div>
+        </div>
+        <div id="studioSeriesList"><p class="sub">Henüz hikâye yok.</p></div>
+        <div class="actions" style="margin-top:14px">
+          <button class="btn-primary" id="produceBtn">Seçili hikâyenin sıradaki bölümünü üret</button>
+          <button class="btn-secondary" onclick="showPage('contentPage')">Yeni hikâye</button>
+        </div>
+        <p class="sub" id="produceHint" style="margin-top:12px;font-size:12px">—</p>
+      </div>
+    </div>
+    <div class="panel" id="lastVideoPanel">
+      <div class="panel-head">
+        <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5l4.5 2.5-4.5 2.5z" fill="currentColor" stroke="none"/></svg></div>
+        <div><h2>Son video</h2><p id="lastVideoTitle">Henüz video üretilmedi</p></div>
+      </div>
+      <div id="lastVideoBody"><p class="sub">İlk videon üretildiğinde burada önizlemesiyle görünür — izleyebilir, yükleyebilir veya silebilirsin.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ İÇERİK VE SES ============ -->
+<section class="page app-page" id="contentPage">
+  <h1>İçerik ve ses</h1>
+  <p class="sub">Ayarları bir kere seç — hem tekli videolar hem bölümlü hikâyeler bu ayarlarla üretilir. Değişiklikler otomatik kaydedilir.</p>
+
+  <!-- BİRLEŞİK İÇERİK AYARLARI -->
+  <div class="panel" style="margin-top:18px">
+    <div class="panel-head">
+      <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.8h9M17.5 7.8H20M4 16.2h3.5M12 16.2h8"/><circle cx="15" cy="7.8" r="2.1"/><circle cx="9.8" cy="16.2" r="2.1"/></svg></div>
+      <div><h2>İçerik ayarları</h2><p>Bu seçimler tüm üretimlerde geçerli — tekli ve bölümlü ayrımı olmadan.</p></div>
+    </div>
+    <div class="cardlabel">Kategori <span class="help" title="Videoların konusu. Karışık: her videoda farklı kategori.">?</span></div>
+    <div class="strip" id="catStrip"></div>
+
+    <div class="cardlabel">Anlatım tonu <span class="help" title="Metnin ve seslendirmenin havası.">?</span></div>
+    <div class="strip" id="toneStrip"></div>
+
+    <div class="grid2" style="margin-top:6px">
+      <div>
+        <div class="cardlabel">Dil</div>
+        <select class="fselect" id="setLang"><option value="tr" selected>Türkçe</option><option value="en">English</option></select>
+        <div class="cardlabel">Video süresi</div>
+        <select class="fselect" id="singleDurSel"><option value="30">30 saniye</option><option value="45" selected>45 saniye</option><option value="60">60 saniye</option></select>
+        <div class="cardlabel">Konuşma hızı</div>
+        <select class="fselect" id="setRate"><option value="+0%" selected>Normal</option><option value="+8%">Biraz hızlı</option><option value="+15%">Hızlı</option></select>
+      </div>
+      <div>
+        <div class="cardlabel">Altyazı rengi</div>
+        <select class="fselect" id="setCapColor"><option selected>Sarı</option><option>Beyaz</option><option>Yeşil</option><option>Turuncu</option></select>
+        <div class="cardlabel">Altyazı tipi</div>
+        <select class="fselect" id="setCapFont"><option selected>Modern</option><option>Güçlü</option><option>Sinematik</option><option>Temiz</option></select>
+        <div class="capprev"><span class="mnt"></span><span class="tag">ÖNİZLEME</span><b id="capPrevText">MagicStory</b></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- İKİ ÜRETİM BÖLÜMÜ -->
+  <div class="grid2">
+    <!-- TEKLİ -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="M3 9l16.6-4.6.9 4.6"/><path d="M7.5 5l3 4.2M12.7 3.6l3 4.2"/></svg></div>
+        <div><h2>Tekli video</h2><p>Tek seferlik bilgi videosu — yukarıdaki ayarlarla üretilir.</p></div>
+      </div>
+      <div class="cardlabel">Özel konu (isteğe bağlı)</div>
+      <input type="text" id="topicInput" placeholder="ör. Mısır piramitleri — boş bırakırsan yapay zekâ seçer">
+      <div class="actions">
+        <button class="btn-primary" id="singleProduceBtn"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.8v14.4L19 12z"/></svg> Tekli video üret</button>
+      </div>
+      <p class="sub" style="margin-top:10px;font-size:12px">Süresine göre 3-8 dakika sürer; bitince Geçmiş'te görünür.</p>
+    </div>
+
+    <!-- BÖLÜMLÜ -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v15.5H6.5A2.5 2.5 0 004 21z"/><path d="M4 18.5A2.5 2.5 0 016.5 16H20"/></svg></div>
+        <div><h2>Bölümlü hikâye</h2><p>Devam eden seri — karakterler tüm bölümlerde sabit kalır.</p></div>
+      </div>
+      <div class="cardlabel">Hikâye türü</div>
+      <div class="strip" id="genreStrip"></div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:2px">
+        <div><div class="cardlabel">Bölüm sayısı</div>
+        <select class="fselect" id="epCountSel"><option value="6">6 bölüm</option><option value="10" selected>10 bölüm</option><option value="12">12 bölüm</option></select></div>
+        <div><div class="cardlabel">Bölüm süresi</div>
+        <select class="fselect" id="epDurSel"><option value="60">60 saniye</option><option value="90" selected>90 saniye</option><option value="120">120 saniye</option></select></div>
+      </div>
+      <div class="cardlabel">Hikâye fikri (isteğe bağlı)</div>
+      <textarea id="ideaInput" placeholder="Boş bırakırsan yapay zekâ özgün bir hikâye tasarlar."></textarea>
+      <div class="actions">
+        <button class="btn-primary" id="planBtn"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l1.7 4.9 4.9 1.7-4.9 1.7L12 16.7l-1.7-4.9-4.9-1.7 4.9-1.7z"/><path d="M18.6 14.6l.8 2.3 2.3.8-2.3.8-.8 2.3-.8-2.3-2.3-.8 2.3-.8z"/></svg> Hikâyeyi oluştur</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HİKÂYELERİM -->
+  <div class="panel" id="seriesHomePanel">
+    <div class="panel-head">
+      <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20V4H6.5A2.5 2.5 0 004 6.5z"/><path d="M9 8h7M9 11.5h5"/></svg></div>
+      <div><h2>Hikâyelerim</h2><p>Oluşturduğun seriler — yönetmek için kartına tıkla.</p></div>
+    </div>
+    <div id="seriesGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:13px;margin-top:8px"><p class="sub">Henüz hikâye yok — yukarıdan ilk serini oluştur.</p></div>
+  </div>
+
+  <!-- HİKÂYE DETAY -->
+  <div id="seriesDetail" style="display:none">
+    <button class="btn-secondary" id="backToSeries" style="margin-bottom:14px">← Hikâyelere dön</button>
+    <div class="hero" style="margin-top:0">
+      <div>
+        <span class="status" id="sdStatus">AKTİF</span>
+        <h2 style="margin-top:8px" id="sdName">—</h2>
+        <p id="sdMeta">—</p>
+      </div>
+      <div class="bignum" id="sdCount">0/0</div>
+    </div>
+    <div class="panel" id="sdWorldPanel" style="display:none">
+      <div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c1.4-3.6 4.3-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/></svg></div>
+      <div><h2>Karakter ve evren kartı</h2><p>Bu kimlikler tüm bölümlerde sabit kalır.</p></div></div>
+      <div id="sdChars"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="M3 9l16.6-4.6.9 4.6"/><path d="M7.5 5l3 4.2M12.7 3.6l3 4.2"/></svg></div>
+      <div><h2>Bölümler</h2><p>Her bölüm tek tıkla üretilir; üretilenler buradan izlenir.</p></div></div>
+      <div id="sdEpisodes"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ZAMANLAMA ============ -->
+<section class="page app-page" id="schedulePage">
+  <h1>Zamanlama</h1>
+  <p class="sub">Otomatik üretim sıklığını ve yayın saatlerini ayarla — değişiklikler Kaydet ile uygulanır.</p>
+  <div class="grid2" style="margin-top:18px">
+    <div class="panel">
+      <div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></div>
+      <div><h2>Günlük plan</h2><p>Bilgi amaçlı planlama — üretim saatlerde gerçekleşir.</p></div></div>
+      <div class="cardlabel">Günlük video sayısı</div>
+      <select class="fselect" id="schedCount"><option value="1" selected>1 video</option><option value="2">2 video</option><option value="3">3 video</option></select>
+      <div class="cardlabel">Günler</div>
+      <select class="fselect" id="schedDays"><option value="daily" selected>Her gün</option><option value="weekdays">Hafta içi</option><option value="weekend">Hafta sonu</option></select>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 1.8"/></svg></div>
+      <div><h2>Yayın saatleri</h2><p>SS:DD formatında — her saatte sıradaki bölüm üretilir.</p></div></div>
+      <div class="slot-grid" id="slotGrid"></div>
+      <p class="sub" style="margin-top:10px;font-size:12px">Slot sayısı günlük video sayısına göre otomatik ayarlanır.</p>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center">
+    <button class="btn-primary" id="schedSaveBtn">Kaydet</button>
+    <span class="saved-flash" id="schedStatus">✓ Kaydedildi</span>
+  </div>
+</section>
+
+<!-- ============ YOUTUBE ============ -->
+<section class="page app-page" id="youtubePage">
+  <h1>YouTube</h1>
+  <p class="sub">Kanal bağlantısını ve yükleme varsayılanlarını yönet.</p>
+  <div class="hero" style="margin-top:18px">
+    <div style="display:flex;gap:18px;align-items:center">
+      <img id="ytAvatar" src="" alt="" style="width:68px;height:68px;border-radius:50%;display:none;border:2.5px solid var(--accent);object-fit:cover">
+      <div>
+        <span class="status off" id="ytStatus">BAĞLI DEĞİL</span>
+        <h2 style="margin-top:8px" id="ytTitle">YouTube kanalını bağla</h2>
+        <p id="ytText">Otomatik yükleme ve kanal istatistikleri için Google hesabınla bağlan.</p>
+        <a id="ytChannelLink" href="#" target="_blank" style="display:none;font-size:12.5px;text-decoration:none;margin-top:5px">Kanalı YouTube'da aç ↗</a>
+      </div>
+    </div>
+    <button class="btn-primary" id="ytBtn">YouTube'a bağlan</button>
+  </div>
+  <div class="kpi-grid">
+    <div class="kpi"><span>Aboneler</span><b id="subs">—</b></div>
+    <div class="kpi"><span>Toplam izlenme</span><b id="views">—</b></div>
+    <div class="kpi"><span>Video sayısı</span><b id="vids">—</b></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v10m0 0l-3.5-3.5M12 13l3.5-3.5"/><path d="M4.5 17.5v1.5a2 2 0 002 2h11a2 2 0 002-2v-1.5"/></svg></div>
+    <div><h2>Yükleme ayarları</h2><p>YouTube'a yüklenen videoların varsayılan gizliliği — otomatik kaydedilir.</p></div></div>
+    <div class="cardlabel">Varsayılan görünürlük</div>
+    <select class="fselect" id="setPrivacy"><option value="private" selected>Gizli — sadece sen görürsün</option><option value="unlisted">Liste dışı — linki olan görür</option><option value="public">Herkese açık</option></select>
+    <div class="cardlabel">Çocuk içeriği <span class="help" title="Açık: videolar 'çocuklara özel' işaretlenir — YouTube yorumları ve kişiselleştirilmiş reklamları kapatır. Çocuk kategorileri için aç, diğerleri için kapalı tut.">?</span></div>
+    <select class="fselect" id="setKids"><option value="no" selected>Hayır — genel izleyici</option><option value="yes">Evet — çocuklara özel</option></select>
+  </div>
+</section>
+
+<!-- ============ GEÇMİŞ ============ -->
+<section class="page app-page" id="historyPage">
+  <div class="row"><div><h1>Geçmiş</h1><p class="sub">Üretilen videolar — izle, yükle veya sil.</p></div></div>
+  <div class="filter-chips" id="historyFilters">
+    <button class="fchip on" data-f="all">Tümü</button>
+    <button class="fchip" data-f="single">Tekli videolar</button>
+    <button class="fchip" data-f="series">Seri bölümleri</button>
+    <button class="fchip" data-f="uploaded">Yüklenenler</button>
+  </div>
+  <div class="history-grid" id="historyGrid"></div>
+</section>
+</main>
+
+<!-- ============ ÜRETİM PANELİ ============ -->
+<div id="prodOverlay">
+  <div class="prod-card">
+    <h3 id="prodTitle">Video üretiliyor</h3>
+    <div class="psub" id="prodSub">Üretim arka planda sürüyor — aşamalar ve geçen süre aşağıda canlı gösterilir.</div>
+    <div class="prod-ring">
+      <svg class="ring" viewBox="0 0 64 64">
+        <circle class="bg" cx="32" cy="32" r="27"/>
+        <circle class="fg" id="ringFg" cx="32" cy="32" r="27" stroke-dasharray="169.6" stroke-dashoffset="169.6"/>
+      </svg>
+      <div class="ringpct"><span id="prodPct">0</span>%<small id="prodStage">Hazırlanıyor</small></div>
+    </div>
+    <div class="pbar"><div id="prodBar" style="width:0%"></div></div>
+    <div class="psteps" id="prodSteps"></div>
+    <div style="display:flex;gap:10px;margin-top:22px;justify-content:flex-end">
+      <button class="btn-secondary" id="prodMinimize">Arka plana al</button>
+      <button class="btn-secondary btn-danger" id="prodCancel">İptal et</button>
+    </div>
+  </div>
+</div>
+
+<!-- Köşe mini üretim rozeti -->
+<div id="prodChip" style="position:fixed;bottom:84px;left:22px;z-index:55;display:none;align-items:center;gap:12px;
+  background:#22242a;border:1px solid var(--line-hover);border-radius:14px;padding:11px 16px;cursor:pointer;
+  box-shadow:0 10px 30px rgba(0,0,0,.5)" onclick="prodMaximize()">
+  <svg width="30" height="30" viewBox="0 0 64 64" style="flex-shrink:0">
+    <circle cx="32" cy="32" r="27" fill="none" stroke="#2a2d33" stroke-width="7"/>
+    <circle id="chipRing" cx="32" cy="32" r="27" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round"
+      stroke-dasharray="169.6" stroke-dashoffset="169.6" transform="rotate(-90 32 32)"/>
+  </svg>
+  <div>
+    <b style="font-size:12.5px;display:block" id="chipTitle">Üretiliyor…</b>
+    <span style="font-size:11px;color:var(--muted)" id="chipPct">%0</span>
+  </div>
+  <button id="chipCancel" title="İptal" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:4px;margin-left:4px"
+    onclick="event.stopPropagation();prodCancelNow()">✕</button>
+</div>
+
+<div id="toasts"></div>
+
+<nav>
+  <button data-page="studioPage" class="active" onclick="showPage('studioPage',this)"><span class="ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11L12 3.5 20.5 11"/><path d="M5.5 9.8V20.5h13V9.8"/><path d="M9.8 20.5v-6h4.4v6"/></svg></span><span>Stüdyo</span></button>
+  <button data-page="contentPage" onclick="showPage('contentPage',this)"><span class="ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.8h9M17.5 7.8H20M4 16.2h3.5M12 16.2h8"/><circle cx="15" cy="7.8" r="2.1"/><circle cx="9.8" cy="16.2" r="2.1"/></svg></span><span>İçerik ve ses</span></button>
+  <button data-page="schedulePage" onclick="showPage('schedulePage',this)"><span class="ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 1.8"/></svg></span><span>Zamanlama</span></button>
+  <button data-page="youtubePage" onclick="showPage('youtubePage',this)"><span class="ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="6" width="18.4" height="12" rx="3.2"/><path d="M10.3 9.3l4.8 2.7-4.8 2.7z" fill="currentColor" stroke="none"/></svg></span><span>YouTube</span></button>
+  <button data-page="historyPage" onclick="showPage('historyPage',this)"><span class="ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 108.5-8.5 9.3 9.3 0 00-6.4 2.7L3.5 8.3"/><path d="M3.5 3.5v4.8h4.8"/><path d="M12 8v4.3l3 1.7"/></svg></span><span>Geçmiş</span></button>
+</nav>
+
+<script src="app.js"></script>
+</body>
+</html>
