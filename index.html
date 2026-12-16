@@ -249,10 +249,27 @@ body.mode-series .single-only{display:none}
   display:none;align-items:center;justify-content:center;padding:20px}
 .modal-back.open{display:flex}
 .modal{background:var(--card);border:1px solid var(--line-hover);border-radius:var(--radius);box-shadow:var(--shadow);
-  width:100%;max-width:320px;padding:22px;animation:fadeUp .2s ease}
-.modal h3{font-size:16px;font-weight:700}
-.modal .sub{font-size:12.5px;margin:8px 0 16px}
-.modal .actions{flex-direction:column;align-items:stretch;gap:10px}
+  width:100%;max-width:360px;padding:24px;animation:fadeUp .2s ease}
+.modal h3{font-size:16px;font-weight:700;display:flex;align-items:center;gap:10px}
+.modal h3 .mh-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex-shrink:0;
+  background:linear-gradient(135deg,rgba(76,194,255,.18),rgba(167,139,250,.18));border:1px solid rgba(167,139,250,.35);color:var(--accent2)}
+.modal h3 .icv{width:18px;height:18px}
+.modal .sub{font-size:12.5px;margin:6px 0 16px 44px}
+.amodes{display:flex;flex-direction:column;gap:10px}
+.amode{display:flex;align-items:center;gap:13px;width:100%;text-align:left;cursor:pointer;
+  background:var(--input);border:1px solid var(--line);border-radius:12px;padding:13px 14px;color:var(--text);
+  transition:border-color .15s,background .15s,transform .1s}
+.amode:hover{border-color:var(--accent2);background:#262932;transform:translateY(-1px)}
+.amode:active{transform:translateY(0)}
+.amode .am-ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;flex-shrink:0;
+  background:rgba(76,194,255,.1);border:1px solid rgba(76,194,255,.25);color:var(--accent)}
+.amode:last-child .am-ic{background:rgba(167,139,250,.1);border-color:rgba(167,139,250,.3);color:var(--accent2)}
+.amode .am-ic .icv{width:20px;height:20px}
+.amode b{font-size:13.5px;font-weight:600;display:block}
+.amode span.am-d{font-size:11.5px;color:var(--muted);display:block;margin-top:2px}
+.amode-cancel{width:100%;margin-top:12px;padding:10px;background:none;border:none;color:var(--muted);
+  font-size:12.5px;cursor:pointer;border-radius:8px;transition:color .15s}
+.amode-cancel:hover{color:var(--text)}
 #toasts{position:fixed;bottom:22px;right:22px;z-index:70;display:flex;flex-direction:column;gap:10px}
 .toast{background:#22242a;border:1px solid var(--line-hover);border-radius:12px;padding:13px 18px;font-size:13px;
   box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:360px;animation:toastIn .25s cubic-bezier(.2,.9,.3,1.2);line-height:1.5}
@@ -579,13 +596,19 @@ a{color:var(--accent)}
 
 <div class="modal-back" id="autoModal">
   <div class="modal">
-    <h3>Otomatik üretim ne üretsin?</h3>
+    <h3><span class="mh-ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l1.7 4.9 4.9 1.7-4.9 1.7L12 16.7l-1.7-4.9-4.9-1.7 4.9-1.7z"/><path d="M18.6 14.6l.8 2.3 2.3.8-2.3.8-.8 2.3-.8-2.3-2.3-.8 2.3-.8z"/></svg></span>Otomatik üretim ne üretsin?</h3>
     <p class="sub">Zamanlanan saatlerde üretilecek içerik tipini seç.</p>
-    <div class="actions">
-      <button class="btn-primary" data-amode="series">Hikâye bölümü</button>
-      <button class="btn-secondary" data-amode="single">Tekli video</button>
-      <button class="btn-secondary" id="autoModalClose">Vazgeç</button>
+    <div class="amodes">
+      <button class="amode" data-amode="series">
+        <span class="am-ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v15.5H6.5A2.5 2.5 0 004 21z"/><path d="M4 18.5A2.5 2.5 0 016.5 16H20"/></svg></span>
+        <span><b>Hikâye bölümü</b><span class="am-d">Aktif serideki sıradaki bölüm üretilir</span></span>
+      </button>
+      <button class="amode" data-amode="single">
+        <span class="am-ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="M3 9l16.6-4.6.9 4.6"/><path d="M7.5 5l3 4.2M12.7 3.6l3 4.2"/></svg></span>
+        <span><b>Tekli video</b><span class="am-d">Kategori ayarıyla bağımsız video üretilir</span></span>
+      </button>
     </div>
+    <button class="amode-cancel" id="autoModalClose">Vazgeç</button>
   </div>
 </div>
 <div id="toasts"></div>
