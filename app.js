@@ -488,28 +488,42 @@ function renderPromo() {
   const gAsset = g => "assets/" + (imgOf[g] || "mystery") + ".jpg";
 
   const featGenre = promoData?.genre || "Korku ve Gerilim";
-  const cards = [{ tag: "ÖNE ÇIKAN", title: featGenre, sub: "Günün öne çıkan türü — hemen dene", genre: featGenre,
+  const pool = [{ tag: "ÖNE ÇIKAN", title: featGenre, sub: "Günün öne çıkan türü — hemen dene", genre: featGenre,
     img: promoData?.img || gAsset(featGenre) }];
   if (top && top[1] > 0)
-    cards.push({ tag: "EN ÇOK ÜRETİLEN", title: top[0], sub: `${top[1]} bölüm üretildi — seriye devam et`, genre: top[0], img: gAsset(top[0]) });
+    pool.push({ tag: "EN ÇOK ÜRETİLEN", title: top[0], sub: `${top[1]} bölüm üretildi — seriye devam et`, genre: top[0], img: gAsset(top[0]) });
   const last = allSeries[0];
-  if (last) cards.push({ tag: "SON HİKÂYEN", title: last.name, sub: `${last.episodes.length} bölümlük seri`, genre: last.genre, sid: last.id, img: coverSrc(last) });
+  if (last) pool.push({ tag: "SON HİKÂYEN", title: last.name, sub: `${last.episodes.length} bölümlük seri`, genre: last.genre, sid: last.id, img: coverSrc(last) });
+  // tür kartları: veri kartlarında kullanılmayan her tür, kendi görseliyle
+  const used = new Set(pool.map(c => c.genre));
+  for (const [n, f] of cats.map(c => [c[0], c[1]]).concat(genres.map(g => [g[0], g[1]])))
+    if (!used.has(n)) pool.push({ tag: "KEŞFET", title: n, sub: "Bu türde video veya hikâye üret", genre: n, img: "assets/" + f + ".jpg" });
 
-  // 3 karta tamamla — güne göre dönen, birbirinden farklı tür görselleri
-  if (cards.length < 3) {
-    const used = new Set(cards.map(c => c.genre));
-    const pool = cats.map(([n, f]) => ({ n, f })).filter(x => !used.has(x.n));
-    const off = Math.floor(Date.now() / 86400000) % pool.length;
-    for (let i = 0; cards.length < 3 && i < pool.length; i++) {
-      const x = pool[(off + i) % pool.length];
-      cards.push({ tag: "KEŞFET", title: x.n, sub: "Bu türde video veya hikâye üret", genre: x.n, img: "assets/" + x.f + ".jpg" });
-    }
-  }
-  box.innerHTML = cards.slice(0, 3).map(c => `
-    <div class="promo-card" onclick="promoGo('${c.sid || ""}','${c.genre}')">
+  promoPool = pool;
+  promoOffset = 0;
+  renderPromoWindow();
+  startPromoRotation();
+}
+let promoPool = [], promoOffset = 0, promoTimer = null;
+function renderPromoWindow() {
+  const box = $("promoCards");
+  if (!box) return;
+  const n = promoPool.length;
+  const vis = n <= 3 ? promoPool : [0, 1, 2].map(i => promoPool[(promoOffset + i) % n]);
+  box.innerHTML = vis.map(c => `
+    <div class="promo-card promo-slide" onclick="promoGo('${c.sid || ""}','${c.genre}')">
       <img src="${c.img}" alt="" onerror="this.style.display='none'">
       <div class="pc-txt"><span class="pc-tag">${c.tag}</span><b>${c.title}</b><span class="pc-sub">${c.sub}</span></div>
     </div>`).join("");
+}
+// 3 kart birlikte kayar — her 10 sn bir sonraki üçlü
+function startPromoRotation() {
+  if (promoTimer) return;
+  promoTimer = setInterval(() => {
+    if (document.hidden || promoPool.length <= 3) return;
+    promoOffset = (promoOffset + 3) % promoPool.length;
+    renderPromoWindow();
+  }, 10000);
 }
 let promoData = null, promoLoading = false;
 function loadPromo() {
