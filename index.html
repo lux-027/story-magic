@@ -237,6 +237,33 @@ body.mode-series .single-only{display:none}
 .srow-thumb{position:relative;flex-shrink:0}
 .eplist{display:grid;grid-template-columns:1fr 1fr;gap:2px 22px}
 @media (max-width:760px){.eplist{grid-template-columns:1fr}}
+/* ---- Stüdyo promosyon bandı ---- */
+.promo-hero{position:relative;overflow:hidden;border-radius:16px;border:1px solid var(--line);
+  min-height:190px;margin-bottom:14px;display:flex;align-items:center;
+  background:radial-gradient(620px 300px at 32% 65%,rgba(167,139,250,.55),transparent 72%),
+  linear-gradient(115deg,#3b2b7e 0%,#4a2f96 45%,#1c4f8f 100%)}
+.promo-hero::after{content:"";position:absolute;inset:0;z-index:1;
+  background:linear-gradient(90deg,rgba(45,28,110,.5) 0%,transparent 55%)}
+.promo-txt{position:relative;z-index:2;padding:30px 38px;max-width:52%}
+.promo-txt h2{font-size:26px;font-weight:800;letter-spacing:-.3px}
+.promo-txt p{color:rgba(255,255,255,.78);font-size:12.5px;margin-top:8px;line-height:1.6;max-width:380px}
+.promo-eyebrow{font-size:9.5px;font-weight:800;letter-spacing:2.2px;color:rgba(255,255,255,.55)}
+.promo-collage{position:absolute;right:-26px;top:50%;transform:translateY(-50%) rotate(11deg);
+  display:grid;grid-template-columns:repeat(4,82px);gap:9px}
+.promo-collage img{width:82px;height:116px;object-fit:cover;border-radius:7px;
+  box-shadow:0 5px 16px rgba(0,0,0,.5);display:block}
+@media (max-width:860px){.promo-collage{display:none}.promo-txt{max-width:100%}}
+.promo-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px;margin-bottom:18px}
+.promo-card{position:relative;height:118px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+  cursor:pointer;background:#222;transition:transform .15s,border-color .15s,box-shadow .15s}
+.promo-card:hover{transform:translateY(-3px);border-color:var(--accent2);box-shadow:0 8px 22px rgba(0,0,0,.35)}
+.promo-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.promo-card::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(10,10,14,.15) 25%,rgba(10,10,14,.92))}
+.promo-card .pc-txt{position:absolute;left:14px;right:14px;bottom:11px;z-index:2}
+.promo-card .pc-tag{font-size:9px;font-weight:800;letter-spacing:1.2px;color:var(--accent)}
+.promo-card .pc-txt b{display:block;font-size:14px;margin-top:2px}
+.promo-card .pc-txt span.pc-sub{display:block;font-size:11px;color:var(--muted);margin-top:3px}
 .sd-del{color:#ff8585;border-color:rgba(255,110,110,.3)}
 .sd-del:hover{border-color:#ff6e6e;background:rgba(255,80,80,.08)}
 .srow-eb{position:absolute;top:-6px;left:-6px;min-width:26px;height:22px;padding:0 7px;border-radius:6px;
@@ -361,6 +388,16 @@ a{color:var(--accent)}
 <section class="page app-page active" id="studioPage">
   <h1>Stüdyo</h1>
   <p class="sub">Kanalının üretim merkezi — durum, hızlı üretim ve son videon.</p>
+
+  <div class="promo-hero">
+    <div class="promo-txt">
+      <span class="promo-eyebrow">MAGICSTORY STUDİO</span>
+      <h2>Yüzlerce video ve hikâye üret</h2>
+      <p>Yapay zekâ senin için yazar, seslendirir ve kurgular — sen sadece kategoriyi seç, gerisini stüdyo halleder.</p>
+    </div>
+    <div class="promo-collage" id="promoCollage"></div>
+  </div>
+  <div class="promo-cards" id="promoCards"></div>
 
   <div class="hero">
     <div>

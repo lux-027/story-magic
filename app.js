@@ -469,6 +469,39 @@ window.shareSite = async () => {
   }
 };
 
+// Stüdyo promo bandı: eğik kapak kolajı + reklam kartları
+function renderPromo() {
+  const collage = $("promoCollage");
+  if (collage) {
+    const genreImgs = ["mystery", "curious", "space", "fairy", "horror", "history", "nature", "facts"].map(g => "assets/" + g + ".jpg");
+    const pool = [...allSeries.map(s => coverSrc(s)), ...genreImgs, ...genreImgs].slice(0, 12);
+    collage.innerHTML = pool.map(src => `<img src="${src}" alt="" onerror="this.remove()">`).join("");
+  }
+  const box = $("promoCards");
+  if (!box) return;
+  const count = {};
+  for (const s of allSeries) count[s.genre] = (count[s.genre] || 0) + s.episodes.filter(e => e.file).length;
+  const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
+  const gimg = g => { const s = allSeries.find(x => x.genre === g); return s ? coverSrc(s) : "assets/" + (GENRE_COVERS[g] || "mystery") + ".jpg"; };
+  const cards = [];
+  if (top && top[1] > 0) cards.push({ tag: "EN ÇOK ÜRETİLEN", title: top[0], sub: `${top[1]} bölüm üretildi — seriye devam et`, genre: top[0] });
+  const last = allSeries[0];
+  if (last) cards.push({ tag: "SON HİKÂYEN", title: last.name, sub: `${last.episodes.length} bölümlük seri`, genre: last.genre, sid: last.id });
+  cards.push({ tag: "ÖNE ÇIKAN", title: "Korku ve Gerilim", sub: "İzleyiciyi bağlayan kategori — hemen dene", genre: "Korku ve Gerilim" });
+  box.innerHTML = cards.slice(0, 3).map(c => `
+    <div class="promo-card" onclick="promoGo('${c.sid || ""}','${c.genre}')">
+      <img src="${c.sid ? coverSrc(allSeries.find(x => x.id === c.sid)) : gimg(c.genre)}" alt="" onerror="this.style.display='none'">
+      <div class="pc-txt"><span class="pc-tag">${c.tag}</span><b>${c.title}</b><span class="pc-sub">${c.sub}</span></div>
+    </div>`).join("");
+}
+window.promoGo = (sid, genre) => {
+  showPage("contentPage");
+  if (sid) { openSeries(sid); return; }
+  selectCardByName("catStrip", genre);
+  selectCardByName("genreStrip", genre);
+  toast(`"${genre}" seçildi — ister tekli video ister hikâye üret.`);
+};
+
 window.openSeries = id => {
   openSeriesId = id;
   document.querySelectorAll("#contentPage > .panel, #contentPage > .grid2, #contentPage > h1, #contentPage > .sub").forEach(el => el.style.display = "none");
@@ -643,6 +676,7 @@ async function refreshSeries() {
   try { allSeries = await api("/api/series/list"); } catch { allSeries = []; }
   renderSeriesGrid();
   renderStudioSeries();
+  renderPromo();
 }
 
 // ---------- Stüdyo: hızlı üretim ----------
