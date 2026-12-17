@@ -265,16 +265,6 @@ function buildCards(id, list, selIdx) {
 }
 buildCards("catStrip", cats, 1);
 
-// Stüdyo'daki kategori seçici — değişiklik kaydedilir, bir sonraki üretime uygulanır
-const studioCatSel = $("studioCatSel");
-if (studioCatSel) {
-  studioCatSel.innerHTML = cats.map(c => `<option>${c[0]}</option>`).join("");
-  studioCatSel.addEventListener("change", () => {
-    selectCardByName("catStrip", studioCatSel.value);
-    saveSettings();
-    updateSingleSummary();
-  });
-}
 buildCards("toneStrip", tones, 0);
 buildCards("genreStrip", genres, 0);
 
@@ -375,7 +365,7 @@ function applySettings(st) {
   if (st.captionColor && $("setCapColor")) $("setCapColor").value = st.captionColor;
   if (st.privacy && $("setPrivacy")) $("setPrivacy").value = st.privacy;
   if ($("setKids")) $("setKids").value = st.madeForKids ? "yes" : "no";
-  if (st.category) { selectCardByName("catStrip", st.category); if ($("studioCatSel")) $("studioCatSel").value = st.category; }
+  if (st.category) selectCardByName("catStrip", st.category);
   if (st.tone) selectCardByName("toneStrip", st.tone);
   if (st.videoMode && $("vidModeSel")) $("vidModeSel").value = st.videoMode;
   if ($("setAutoUpload")) $("setAutoUpload").value = st.autoUpload ? "yes" : "no";
