@@ -257,7 +257,13 @@ body.mode-series .single-only{display:none}
   display:grid;grid-template-columns:repeat(4,82px);gap:9px}
 .promo-collage img{width:82px;height:116px;object-fit:cover;border-radius:7px;
   box-shadow:0 5px 16px rgba(0,0,0,.5);display:block}
-@media (max-width:860px){.promo-collage{display:none}.promo-txt{max-width:100%}}
+@media (max-width:860px){
+  .promo-hero{flex-direction:column;align-items:stretch;min-height:0}
+  .promo-txt{max-width:100%;padding:20px 22px 6px}
+  .promo-collage{position:static;transform:none;display:flex;gap:8px;grid-template-columns:none;
+    padding:10px 0 0;margin:0 -8px -40px 10px}
+  .promo-collage img{width:56px;height:80px;transform:rotate(8deg)}
+}
 .promo-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px;margin-bottom:18px}
 .promo-card{position:relative;height:118px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
   cursor:pointer;background:#222;transition:transform .15s,border-color .15s,box-shadow .15s}
@@ -373,12 +379,28 @@ body.mode-series .single-only{display:none}
 .progress-note.err{background:rgba(244,112,103,.09);border-color:rgba(244,112,103,.4);color:#f0a8a8}
 .saved-flash{font-size:12px;color:var(--ok);opacity:0;transition:opacity .3s;margin-left:10px}
 a{color:var(--accent)}
-@media(max-width:800px){.kpi-grid,.slot-grid{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}.hero .bignum{margin-left:0}
+@media(max-width:800px){
+  main{margin-left:0;padding:16px 14px 96px}
+  h1{font-size:21px}
+  .sub{font-size:12px}
+  .kpi-grid{grid-template-columns:repeat(3,1fr);gap:8px}
+  .kpi{padding:11px 12px;border-radius:11px}
+  .kpi span{font-size:8.5px;letter-spacing:.3px}
+  .kpi b{font-size:19px;margin-top:5px}
+  .kpi b#kpiNext{font-size:12.5px!important;margin-top:9px}
+  .slot-grid{grid-template-columns:1fr}
+  .hero{align-items:flex-start;flex-direction:column;padding:18px}
+  .hero .bignum{margin-left:0;font-size:30px}
+  .hero .sd-poster{width:100%;height:auto;max-height:220px}
+  .panel{padding:16px}
+  .promo-card{height:104px}
+  .promo-card.wide{height:130px}
+  .promo-txt h2{font-size:20px}
+  .grid2{grid-template-columns:1fr}
   nav{top:auto;bottom:0;left:0;right:0;width:auto;height:66px;flex-direction:row;justify-content:center;gap:4px;padding:0;border-right:none;border-top:1px solid var(--line)}
   nav button{width:76px;padding:6px 2px}
   nav button.active{background:none}
-  nav button.active::before{display:none}
-  main{margin-left:0;padding-bottom:96px}}
+  nav button.active::before{display:none}}
 </style>
 </head>
 <body class="mode-single">
