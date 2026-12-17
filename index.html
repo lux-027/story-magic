@@ -32,7 +32,7 @@ body{background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-d
 /* ---- Üst bar ---- */
 header{height:58px;display:flex;align-items:center;gap:13px;padding:0 26px;position:sticky;top:0;z-index:40;
   background:rgba(27,27,27,.8);backdrop-filter:blur(18px) saturate(1.4);border-bottom:1px solid var(--line)}
-header img{height:32px;border-radius:8px}
+header img{height:32px;border-radius:8px;flex-shrink:0}
 header .brand{font-size:19px;font-weight:750;letter-spacing:.3px;
   background:linear-gradient(90deg,#4cc2ff,#b78cff,#ff7ad9,#4cc2ff);background-size:300% 100%;
   -webkit-background-clip:text;background-clip:text;color:transparent;
@@ -381,6 +381,14 @@ body.mode-series .single-only{display:none}
 .saved-flash{font-size:12px;color:var(--ok);opacity:0;transition:opacity .3s;margin-left:10px}
 a{color:var(--accent)}
 @media(max-width:800px){
+  header{padding:0 13px;gap:9px;height:54px}
+  header img{height:27px}
+  header .brand{font-size:15.5px;flex-shrink:0}
+  header .tagline{display:none}
+  .share-btn{width:34px;height:34px}
+  .channel-pill{padding:5px 10px;font-size:10.5px;gap:6px;border-radius:16px;max-width:140px;overflow:hidden;white-space:nowrap;flex-shrink:0}
+  .channel-pill .dot{width:6px;height:6px}
+  .channel-pill .pill-name{max-width:80px}
   main{margin-left:0;padding:16px 14px 96px}
   h1{font-size:21px}
   .sub{font-size:12px}
