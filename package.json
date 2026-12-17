@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.2.0",
   "scripts": {
-    "start": "node server.js",
+    "start": "node --max-old-space-size=192 server.js",
     "dev": "node server.js"
   },
   "dependencies": {
