@@ -300,6 +300,7 @@ function collectSettings() {
     tone: selectedCardName("toneStrip"),
     privacy: $("setPrivacy").value,
     madeForKids: $("setKids").value === "yes",
+    videoMode: $("vidModeSel")?.value || "auto",
   };
 }
 // Ayar değişti — Kaydet + Geri al butonları aktifleşir
@@ -309,7 +310,7 @@ function saveSettings() {
   const r = $("settingsRevertBtn");
   if (r) r.style.display = "";
 }
-["setLang", "setRate", "setCapColor", "setCapFont", "setPrivacy", "setKids", "singleDurSel"].forEach(id => {
+["setLang", "setRate", "setCapColor", "setCapFont", "setPrivacy", "setKids", "singleDurSel", "vidModeSel"].forEach(id => {
   $(id)?.addEventListener("change", () => { saveSettings(); updateCapPreview(); });
 });
 $("settingsSaveBtn")?.addEventListener("click", async () => {
@@ -327,7 +328,7 @@ function snapshotForm() {
   return {
     language: $("setLang")?.value, rate: $("setRate")?.value, captionColor: $("setCapColor")?.value,
     captionFont: $("setCapFont")?.value, privacy: $("setPrivacy")?.value, kids: $("setKids")?.value,
-    dur: $("singleDurSel")?.value,
+    dur: $("singleDurSel")?.value, videoMode: $("vidModeSel")?.value,
     category: selectedCardName("catStrip"), tone: selectedCardName("toneStrip"),
   };
 }
@@ -340,6 +341,7 @@ function restoreForm(s) {
   if (s.privacy && $("setPrivacy")) $("setPrivacy").value = s.privacy;
   if (s.kids && $("setKids")) $("setKids").value = s.kids;
   if (s.dur && $("singleDurSel")) $("singleDurSel").value = s.dur;
+  if (s.videoMode && $("vidModeSel")) $("vidModeSel").value = s.videoMode;
   if (s.category) selectCardByName("catStrip", s.category);
   if (s.tone) selectCardByName("toneStrip", s.tone);
   updateCapPreview();
@@ -369,6 +371,7 @@ function applySettings(st) {
   if ($("setKids")) $("setKids").value = st.madeForKids ? "yes" : "no";
   if (st.category) { selectCardByName("catStrip", st.category); if ($("studioCatSel")) $("studioCatSel").value = st.category; }
   if (st.tone) selectCardByName("toneStrip", st.tone);
+  if (st.videoMode && $("vidModeSel")) $("vidModeSel").value = st.videoMode;
   updateCapPreview();
   savedFormSnapshot = snapshotForm();
 }

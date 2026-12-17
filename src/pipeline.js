@@ -6,6 +6,7 @@ const { findClip, download } = require("./stock");
 const fx = require("./videofx");
 const { createEpisodeScenes } = require("./gemini");
 const { logStage } = require("./logger");
+const aivid = require("./aivid");
 
 const OUT_ROOT = path.join(__dirname, "..", "data", "output");
 
@@ -29,6 +30,12 @@ async function produceEpisode({ keys, series, episode, settings, job }) {
   const allWords = [];
   let offset = 0;
 
+  // AI video modu: karakter portreleri bir kez üretilir, sahneler AI kare + canlandırma
+  const aiMode = settings.videoMode !== "stock";
+  if (aiMode) {
+    try { await aivid.ensureCharacterArt(keys, series); } catch (e) { logStage("karakter artı atlandı: " + e.message); }
+  }
+
   for (let i = 0; i < ep.scenes.length; i++) {
     if (job.isCancelled && job.isCancelled()) throw new Error("İptal edildi");
     const sc = ep.scenes[i];
@@ -42,21 +49,31 @@ async function produceEpisode({ keys, series, episode, settings, job }) {
     for (const w of words) allWords.push({ word: w.word, start: w.start + offset, end: w.end + offset });
 
     log(`Sahne ${i + 1}/${ep.scenes.length}: görüntü`, 12 + Math.round((i / ep.scenes.length) * 60));
-    const clipInfo = await findClip({
-      pixabayKey: keys.pixabay, pexelsKey: keys.pexels,
-      query: sc.stock_query, altQuery: series.genre, minDuration: dur,
-    });
-    let videoPath;
-    if (clipInfo) {
-      const rawPath = path.join(dir, base + "-raw.mp4");
-      await download(clipInfo.directUrl, rawPath);
-      videoPath = path.join(dir, base + "-v.mp4");
-      await fx.normalizeClip(rawPath, videoPath, dur);
-      fs.unlink(rawPath, () => {});
-    } else {
-      // klip bulunamazsa koyu atmosfer arka planı
-      videoPath = path.join(dir, base + "-v.mp4");
-      await fx.run(["-y", "-f", "lavfi", "-i", `color=c=0x0a0f18:s=${fx.VID_W}x${fx.VID_H}:r=30`, "-t", dur.toFixed(3), "-c:v", "libx264", "-preset", fx.PRESET, ...fx.ENC_LIMIT, videoPath]);
+    let videoPath = null;
+    if (aiMode) {
+      try {
+        const r = await aivid.sceneVideo({ keys, series, scene: sc, index: i, dir, seconds: dur, mode: settings.videoMode || "auto", cancelled: job.isCancelled });
+        videoPath = r.file;
+        job.cost = (job.cost || 0) + (r.cost || 0);
+        logStage(`sahne ${i + 1} sağlayıcı: ${r.provider}`);
+      } catch (e) { logStage("AI sahne başarısız, stok'a düşülüyor: " + e.message.slice(0, 100)); }
+    }
+    if (!videoPath) {
+      const clipInfo = await findClip({
+        pixabayKey: keys.pixabay, pexelsKey: keys.pexels,
+        query: sc.stock_query, altQuery: series.genre, minDuration: dur,
+      });
+      if (clipInfo) {
+        const rawPath = path.join(dir, base + "-raw.mp4");
+        await download(clipInfo.directUrl, rawPath);
+        videoPath = path.join(dir, base + "-v.mp4");
+        await fx.normalizeClip(rawPath, videoPath, dur);
+        fs.unlink(rawPath, () => {});
+      } else {
+        // klip bulunamazsa koyu atmosfer arka planı
+        videoPath = path.join(dir, base + "-v.mp4");
+        await fx.run(["-y", "-f", "lavfi", "-i", `color=c=0x0a0f18:s=${fx.VID_W}x${fx.VID_H}:r=30`, "-t", dur.toFixed(3), "-c:v", "libx264", "-preset", fx.PRESET, ...fx.ENC_LIMIT, videoPath]);
+      }
     }
 
     const muxed = path.join(dir, base + ".mp4");
@@ -84,6 +101,7 @@ async function produceEpisode({ keys, series, episode, settings, job }) {
   return {
     file: finalPath, fileName: finalName, duration: offset,
     title: ep.title, description: ep.description, tags: ep.tags, scenes: ep.scenes.length,
+    cost: job.cost || 0, ai: aiMode,
   };
 }
 

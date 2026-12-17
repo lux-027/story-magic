@@ -290,7 +290,7 @@ async function api(req, res, url) {
   if (p === "/api/keys" && req.method === "POST") {
     const b = await body(req);
     const k = keys();
-    for (const f of ["gemini", "pixabay", "pexels"]) if (b[f]) k[f] = b[f].trim();
+    for (const f of ["gemini", "pixabay", "pexels", "kling_access", "kling_secret", "runway"]) if (b[f]) k[f] = b[f].trim();
     writeJson(KEYS_FILE, k);
     return send(res, 200, { ok: true });
   }
