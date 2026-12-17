@@ -549,8 +549,8 @@ a{color:var(--accent)}
         <select class="fselect" id="singleDurSel"><option value="30">30 saniye</option><option value="45" selected>45 saniye</option><option value="60">60 saniye</option></select></div>
       <div class="field"><div class="cardlabel">Konuşma hızı</div>
         <select class="fselect" id="setRate"><option value="+0%" selected>Normal</option><option value="+8%">Biraz hızlı</option><option value="+15%">Hızlı</option></select></div>
-      <div class="field"><div class="cardlabel">Video üretimi <span class="help" title="AI: sahneler yapay zekâ görselleriyle canlandırılır (Kling/Runway anahtarı varsa gerçek video, yoksa sinematik hareket). Stok: hazır video klipleri.">?</span></div>
-        <select class="fselect" id="vidModeSel"><option value="auto" selected>AI animasyon — otomatik</option><option value="kenburns">AI animasyon — sadece hareketli kare</option><option value="stock">Stok video klipleri</option></select></div>
+      <div class="field"><div class="cardlabel">Video üretimi <span class="help" title="AI video: sahneler gerçek AI video modeliyle canlandırılır (Kling/Runway/Veo anahtarı gerekir — anahtar yoksa üretim açık hata verir). Fotoğraf+hareket: ücretsiz, AI kareye kamera hareketi ekler. Stok: hazır video klipleri.">?</span></div>
+        <select class="fselect" id="vidModeSel"><option value="auto" selected>AI video — gerçek animasyon</option><option value="kenburns">Fotoğraf + hareket (ücretsiz)</option><option value="stock">Stok video klipleri</option></select></div>
       <div class="field"><div class="cardlabel">Altyazı rengi</div>
         <select class="fselect" id="setCapColor"><option selected>Sarı</option><option>Beyaz</option><option>Yeşil</option><option>Turuncu</option></select></div>
       <div class="field"><div class="cardlabel">Altyazı tipi</div>
@@ -560,6 +560,27 @@ a{color:var(--accent)}
     <div class="actions" style="margin-top:16px;display:flex;align-items:center;gap:12px">
       <button class="btn-primary" id="settingsSaveBtn" disabled>Ayarları kaydet</button>
       <button class="btn-secondary" id="settingsRevertBtn" style="display:none">Geri al</button>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:20px">
+    <div class="panel-head">
+      <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+      <div><h2>AI video anahtarları</h2><p>Gerçek AI video (hareketli sahneler) için bir sağlayıcı anahtarı gerekir. Boş bırakılırsa 'AI video' modu açık hata verir.</p></div>
+    </div>
+    <div class="fgrid">
+      <div class="field"><div class="cardlabel">Kling Access Key</div>
+        <input class="fselect" id="keyKlingAcc" type="password" placeholder="klingai.com → API keys" autocomplete="off"></div>
+      <div class="field"><div class="cardlabel">Kling Secret Key</div>
+        <input class="fselect" id="keyKlingSec" type="password" placeholder="Access Key ile birlikte" autocomplete="off"></div>
+      <div class="field"><div class="cardlabel">Runway API Key</div>
+        <input class="fselect" id="keyRunway" type="password" placeholder="dev.runwayml.com" autocomplete="off"></div>
+      <div class="field"><div class="cardlabel">Durum</div>
+        <div id="aiKeyState" style="font-size:12.5px;color:var(--muted);padding-top:10px">—</div></div>
+    </div>
+    <div class="actions" style="margin-top:14px;display:flex;align-items:center;gap:12px">
+      <button class="btn-primary" id="aiKeysSaveBtn">Anahtarları kaydet</button>
+      <span class="saved-flash" id="aiKeysSaved">Kaydedildi</span>
     </div>
   </div>
 

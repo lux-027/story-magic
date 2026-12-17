@@ -41,6 +41,9 @@ const keys = () => {
   if (process.env.GEMINI_KEY) k.gemini = process.env.GEMINI_KEY;
   if (process.env.PIXABAY_KEY) k.pixabay = process.env.PIXABAY_KEY;
   if (process.env.PEXELS_KEY) k.pexels = process.env.PEXELS_KEY;
+  if (process.env.KLING_ACCESS_KEY) k.kling_access = process.env.KLING_ACCESS_KEY;
+  if (process.env.KLING_SECRET_KEY) k.kling_secret = process.env.KLING_SECRET_KEY;
+  if (process.env.RUNWAY_KEY) k.runway = process.env.RUNWAY_KEY;
   return k;
 };
 const JOBS_DIR = path.join(DATA, "jobs");
@@ -309,6 +312,15 @@ async function api(req, res, url) {
     for (const f of ["gemini", "pixabay", "pexels", "kling_access", "kling_secret", "runway"]) if (b[f]) k[f] = b[f].trim();
     writeJson(KEYS_FILE, k);
     return send(res, 200, { ok: true });
+  }
+
+  if (p === "/api/aistatus" && req.method === "GET") {
+    const k = keys();
+    const providers = [];
+    if (k.kling_access && k.kling_secret) providers.push("Kling");
+    if (k.runway) providers.push("Runway");
+    if (k.gemini) providers.push("Veo (Gemini)");
+    return send(res, 200, { providers });
   }
 
   if (p === "/api/schedule" && req.method === "GET") {

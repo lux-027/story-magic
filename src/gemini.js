@@ -1,4 +1,5 @@
 // Gemini JSON üretim yardımcıları + sinematik sahne promptları
+const fs = require("fs");
 const MODELS = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-flash-lite-latest"];
 
 async function callJson(key, prompt, model) {
@@ -191,6 +192,12 @@ Rules:
     (e.g. eyebrows knitting, eyes widening, trembling hand gripping the doorknob, stepping back, breath fogging)
   * "visual_prompt": rich ENGLISH image prompt = fixed character/world card + the physical action/expression +
     camera angle/movement + cinematic light/lens detail. Never change character appearance.
+    CRITICAL: the named character MUST be visibly in frame performing the action — never an empty location.
+  * "motion_prompt": ENGLISH video-generation prompt describing ONLY what MOVES in the shot:
+    who is in frame, where they start, what they do, how they move, facial expression change,
+    how the camera follows them, how the shot ends.
+    (e.g. "A frightened technician in a dark uniform rips off his headphones, hurls them onto the desk,
+    spins around in panic and rushes toward the exit; handheld camera chases his movement.")
   * "stock_query": 2-3 simple ENGLISH words naming a concrete filmable subject for stock footage fallback
     (e.g. "dark hallway", "candle flame", "foggy forest").
   * "sfx_prompt": ambient + tension sound design description in ENGLISH (e.g. distant wind, low drone, floorboard creak).
@@ -200,7 +207,7 @@ Rules:
 - "tags": 10-15 relevant search phrases.
 
 Return ONLY JSON:
-{"title":"","description":"","tags":[""],"scenes":[{"scene_id":1,"duration":10,"narration_or_dialogue":"","voice_emotion":"tense","character_actions_and_expressions":"","visual_prompt":"","stock_query":"","sfx_prompt":""}]}
+{"title":"","description":"","tags":[""],"scenes":[{"scene_id":1,"duration":10,"narration_or_dialogue":"","voice_emotion":"tense","character_actions_and_expressions":"","visual_prompt":"","motion_prompt":"","stock_query":"","sfx_prompt":""}]}
 ${instruction}`;
   let ep = await generateJson(key, prompt);
   ep.scenes = (ep.scenes || []).filter(sc => sc.narration_or_dialogue);
@@ -250,12 +257,14 @@ Rules:
   * "narration_or_dialogue": spoken text in ${lang}
   * "voice_emotion": one of panicked, breathless, tense, whispered, calm, sorrowful, urgent, awed
   * "character_actions_and_expressions": visual action description in ENGLISH
-  * "visual_prompt": rich ENGLISH cinematic image prompt matching the scene subject
+  * "visual_prompt": rich ENGLISH cinematic image prompt matching the scene subject —
+    the main subject/person MUST be visibly in frame, never an empty location
+  * "motion_prompt": ENGLISH video-generation prompt: who moves, what they do, how the camera follows, how the shot ends
   * "stock_query": 2-3 simple ENGLISH words for stock footage search
   * "sfx_prompt": ambient sound description in ENGLISH
 - "title": max 65 chars compelling. "description": short + question + #shorts. "tags": 10-15 phrases.
 Return ONLY JSON:
-{"title":"","description":"","tags":[""],"scenes":[{"scene_id":1,"duration":8,"narration_or_dialogue":"","voice_emotion":"curious","character_actions_and_expressions":"","visual_prompt":"","stock_query":"","sfx_prompt":""}]}`;
+{"title":"","description":"","tags":[""],"scenes":[{"scene_id":1,"duration":8,"narration_or_dialogue":"","voice_emotion":"curious","character_actions_and_expressions":"","visual_prompt":"","motion_prompt":"","stock_query":"","sfx_prompt":""}]}`;
   const ep = await generateJson(key, prompt);
   ep.scenes = (ep.scenes || []).filter(sc => sc.narration_or_dialogue);
   if (ep.scenes.length < 2) throw new Error("Sahne listesi eksik geldi");
@@ -348,4 +357,35 @@ async function generateCoverPollinations(series, seed) {
   return { buf, ext: "jpg" };
 }
 
-module.exports = { generateJson, createWorldBible, createEpisodeScenes, createSingleScenes, generateCoverImage, generateCoverPollinations, continueSeries };
+// Sahne karesi kalite kontrolü — görselde karakter ve eylem var mı?
+// Boş ortam / figürsüz kare üretilirse false döner, pipeline yeniden üretir.
+async function checkFrame(key, file, expect) {
+  let b64;
+  try { b64 = fs.readFileSync(file).toString("base64"); } catch { return { ok: false, reason: "dosya okunamadı" }; }
+  const q = `You are a film QA inspector. Judge this generated keyframe for a story scene.
+Expected: ${expect}
+Reply ONLY JSON: {"person_visible":true/false,"action_visible":true/false,"ok":true/false,"reason":"short english reason"}
+"ok" is true ONLY if a person is clearly visible AND the described action/pose is happening in frame.
+An empty room, landscape or object shot is NOT ok even if beautiful.`;
+  for (const model of MODELS) {
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: q }, { inline_data: { mime_type: "image/jpeg", data: b64 } }] }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0 },
+        }),
+        signal: AbortSignal.timeout(60000),
+      });
+      if (!res.ok) continue;
+      const text = (await res.json()).candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) continue;
+      const d = JSON.parse(text.trim().replace(/^```\w*\n?/, "").replace(/```$/, ""));
+      if (typeof d.ok === "boolean") return d;
+    } catch { continue; }
+  }
+  return { ok: true, reason: "qc atlandı" }; // kontrol yapılamazsa üretimi durdurma
+}
+
+module.exports = { generateJson, createWorldBible, createEpisodeScenes, createSingleScenes, generateCoverImage, generateCoverPollinations, continueSeries, checkFrame };

@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const fx = require("./videofx");
+const gem = require("./gemini");
 const { logStage, logErr } = require("./logger");
 
 const POLL = "https://image.pollinations.ai/prompt/";
@@ -53,17 +54,34 @@ Dramatic film lighting, sharp focus on face, background soft dark. No text.`;
 
 function hash(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return h; }
 
-// Sahne anahtar karesi — karakter görünümleri + sahne yönetimi prompt'a gömülü
-async function sceneKeyframe(keys, series, scene, file, seed) {
+// Sahne anahtar karesi — karakter görünümleri + sahne yönetimi prompt'a gömülü.
+// emphasize: QC başarısız olunca kareyi karaktere yaklaştırmak için güçlendirme
+async function sceneKeyframe(keys, series, scene, file, seed, emphasize = false) {
   const chars = (series.characters || []).map(c => `${c.name}: ${c.appearance_en}`).join("; ");
   const prompt = `Cinematic film still, vertical 9:16, movie quality.
-Story world: ${series.world_card_en || ""}
+${emphasize ? "MOST IMPORTANT: a real person is clearly visible in frame, mid-action — NOT an empty location.\n" : ""}Story world: ${series.world_card_en || ""}
 Scene: ${scene.visual_prompt || scene.character_actions_and_expressions || ""}
-Action: ${scene.character_actions_and_expressions || ""}
+Action in progress: ${scene.character_actions_and_expressions || ""}
 Characters (exact appearances): ${chars}
 Visual style: ${series.visual_style_en || "cinematic, moody"}
+The main character must be in frame performing the action — body language and facial expression visible.
 Dramatic lighting, detailed environment, film composition. No text, no watermark.`;
   return fluxImage(prompt, file, seed);
+}
+
+// Kare kontrolü: Gemini vision ile "kişi + eylem kadrajda mı" sorusu.
+// Başarısızsa güçlendirilmiş promptla en fazla 2 kez yeniden üretir.
+async function checkedKeyframe(keys, series, scene, file, seed, cancelled) {
+  for (let i = 0; i < 3; i++) {
+    if (cancelled && cancelled()) throw new Error("İptal edildi");
+    await sceneKeyframe(keys, series, scene, file, seed + i * 7331, i > 0);
+    if (!keys.gemini) return;
+    const expect = `${scene.character_actions_and_expressions || ""}. Characters: ${(series.characters || []).map(c => c.name + " (" + c.appearance_en + ")").join(", ") || "the story protagonist"}`;
+    const qc = await gem.checkFrame(keys.gemini, file, expect);
+    if (qc.ok) { if (i) logStage(`sahne karesi düzeltildi (deneme ${i + 1})`); return; }
+    logStage(`sahne karesi reddedildi: ${qc.reason || "karakter/eylem yok"} — yeniden üretiliyor`);
+    fs.unlink(file, () => {});
+  }
 }
 
 // ---- 2) Ken Burns: hareketsiz kareyi sinematik harekete çevirir (ücretsiz) ----
@@ -156,45 +174,85 @@ async function runwayVideo(k, img, prompt, seconds, out, cancelled) {
   throw new Error("runway zaman aşımı");
 }
 
-// ---- Orkestrasyon: kare üret → seçili sağlayıcıyla canlandır ----
-// mode: "auto" (API varsa kullan, yoksa Ken Burns) | "kenburns" | "kling" | "runway"
+// ---- 5) Veo image2video — Gemini API üzerinden (paid tier gerekir) ----
+async function veoVideo(k, img, prompt, seconds, out, cancelled) {
+  const model = "veo-2.0-generate-001";
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:predictLongRunning`, {
+    method: "POST",
+    headers: { "x-goog-api-key": k.gemini, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      instances: [{ prompt, image: { bytesBase64Encoded: fs.readFileSync(img).toString("base64"), mimeType: "image/jpeg" } }],
+      parameters: { aspectRatio: "9:16", durationSeconds: Math.min(8, Math.max(5, Math.round(seconds))), sampleCount: 1 },
+    }),
+    signal: AbortSignal.timeout(60000),
+  });
+  const d = await r.json();
+  if (!d.name) throw new Error("veo op yok: " + JSON.stringify(d?.error?.message || d).slice(0, 200));
+  for (let i = 0; i < 120; i++) {
+    if (cancelled && cancelled()) throw new Error("İptal edildi");
+    await new Promise(r2 => setTimeout(r2, 10000));
+    const s = await (await fetch(`https://generativelanguage.googleapis.com/v1beta/${d.name}`, {
+      headers: { "x-goog-api-key": k.gemini }, signal: AbortSignal.timeout(30000),
+    })).json();
+    if (s.error) throw new Error("veo: " + (s.error.message || ""));
+    if (s.done) {
+      const vurl = s.response?.generateVideoResponse?.generatedSamples?.[0]?.video?.uri;
+      if (!vurl) throw new Error("veo video uri yok");
+      const vres = await fetch(vurl, { headers: { "x-goog-api-key": k.gemini }, signal: AbortSignal.timeout(120000) });
+      fs.writeFileSync(out, Buffer.from(await vres.arrayBuffer()));
+      return { file: out, cost: 0.5 * Math.min(8, Math.max(5, Math.round(seconds))) };
+    }
+  }
+  throw new Error("veo zaman aşımı");
+}
+
+// ---- Orkestrasyon: kare üret (QC'li) → seçili sağlayıcıyla canlandır ----
+// mode: "auto" | "kling" | "runway" | "veo" | "kenburns" (bilinçli ücretsiz mod)
+// Ken Burns'e sessiz düşüş YOK — gerçek AI sağlayıcı yoksa sahne hata verir.
 async function sceneVideo({ keys, series, scene, index, dir, seconds, mode, cancelled }) {
   if (cancelled && cancelled()) throw new Error("İptal edildi");
   const keyImg = path.join(dir, `key${index + 1}.jpg`);
   if (!fs.existsSync(keyImg))
-    await sceneKeyframe(keys, series, scene, keyImg, Math.abs(hash(series.id + ":" + index)) % 99999 + (scene.retry || 0));
+    await checkedKeyframe(keys, series, scene, keyImg, Math.abs(hash(series.id + ":" + index)) % 99999 + (scene.retry || 0), cancelled);
 
-  const motionPrompt = `${scene.character_actions_and_expressions || ""}, ${scene.visual_prompt || ""}, cinematic camera movement, ${series.visual_style_en || ""}`.slice(0, 480);
+  // motion_prompt varsa onu kullan — yoksa eylem+ortam birleşimi
+  const motionPrompt = (scene.motion_prompt ||
+    `${scene.character_actions_and_expressions || ""}, ${scene.visual_prompt || ""}, cinematic camera movement`).slice(0, 480);
   const out = path.join(dir, `ai${index + 1}.mp4`);
-  const want = mode === "auto" ? (keys.kling_access && keys.kling_secret ? "kling" : keys.runway ? "runway" : "kenburns") : mode;
 
-  const order = want === "kenburns" ? ["kenburns"] : want === "runway" ? ["runway", "kenburns"] : ["kling", "runway", "kenburns"];
+  const avail = [];
+  if (keys.kling_access && keys.kling_secret) avail.push("kling");
+  if (keys.runway) avail.push("runway");
+  if (keys.gemini) avail.push("veo"); // billing açıksa çalışır, yoksa submit'te elenir
+
+  let order;
+  if (mode === "kenburns") order = ["kenburns"];
+  else if (mode === "auto") order = avail;
+  else order = avail.includes(mode) ? [mode, ...avail.filter(p => p !== mode)] : avail;
+  if (!order.length)
+    throw new Error("AI_VIDEO_NO_PROVIDER");
+
   for (const prov of order) {
     if (cancelled && cancelled()) throw new Error("İptal edildi");
     try {
-      if (prov === "kling" && keys.kling_access && keys.kling_secret) {
-        const raw = out + ".raw.mp4";
-        const r = await klingVideo(keys, keyImg, motionPrompt, seconds, raw, cancelled);
-        await fx.normalizeClip(raw, out, seconds); // VID boyut/fps/dur standardına çek
-        fs.unlink(raw, () => {});
-        logStage(`sahne ${index + 1}: kling video`);
-        return { file: out, provider: "kling", cost: r.cost };
-      }
-      if (prov === "runway" && keys.runway) {
-        const raw = out + ".raw.mp4";
-        const r = await runwayVideo(keys, keyImg, motionPrompt, seconds, raw, cancelled);
-        await fx.normalizeClip(raw, out, seconds);
-        fs.unlink(raw, () => {});
-        logStage(`sahne ${index + 1}: runway video`);
-        return { file: out, provider: "runway", cost: r.cost };
-      }
       if (prov === "kenburns") {
         await kenBurns(keyImg, out, seconds, index);
         return { file: out, provider: "kenburns", cost: 0 };
       }
-    } catch (e) { logErr("aivid-" + prov, e); }
+      const raw = out + ".raw.mp4";
+      const r = prov === "kling" ? await klingVideo(keys, keyImg, motionPrompt, seconds, raw, cancelled)
+        : prov === "runway" ? await runwayVideo(keys, keyImg, motionPrompt, seconds, raw, cancelled)
+        : await veoVideo(keys, keyImg, motionPrompt, seconds, raw, cancelled);
+      await fx.normalizeClip(raw, out, seconds); // VID boyut/fps/dur standardına çek
+      fs.unlink(raw, () => {});
+      logStage(`sahne ${index + 1}: ${prov} video`);
+      return { file: out, provider: prov, cost: r.cost };
+    } catch (e) {
+      if (e.message === "İptal edildi") throw e;
+      logErr("aivid-" + prov, e);
+    }
   }
-  throw new Error("AI sahne videosu üretilemedi");
+  throw new Error("AI_VIDEO_ALL_FAILED");
 }
 
 module.exports = { ensureCharacterArt, sceneVideo, fluxImage };

@@ -51,12 +51,21 @@ async function produceEpisode({ keys, series, episode, settings, job }) {
     log(`Sahne ${i + 1}/${ep.scenes.length}: görüntü`, 12 + Math.round((i / ep.scenes.length) * 60));
     let videoPath = null;
     if (aiMode) {
+      const vmode = settings.videoMode || "auto";
       try {
-        const r = await aivid.sceneVideo({ keys, series, scene: sc, index: i, dir, seconds: dur, mode: settings.videoMode || "auto", cancelled: job.isCancelled });
+        const r = await aivid.sceneVideo({ keys, series, scene: sc, index: i, dir, seconds: dur, mode: vmode, cancelled: job.isCancelled });
         videoPath = r.file;
         job.cost = (job.cost || 0) + (r.cost || 0);
         logStage(`sahne ${i + 1} sağlayıcı: ${r.provider}`);
-      } catch (e) { logStage("AI sahne başarısız, stok'a düşülüyor: " + e.message.slice(0, 100)); }
+      } catch (e) {
+        if (e.message === "AI_VIDEO_NO_PROVIDER")
+          throw new Error("Gerçek AI video için sağlayıcı yok: Ayarlar'dan 'Fotoğraf + hareket' veya 'Stok' seç ya da data/keys.json'a kling_access+kling_secret / runway ekle.");
+        if (e.message === "AI_VIDEO_ALL_FAILED")
+          throw new Error(`Sahne ${i + 1}: tüm AI video sağlayıcıları başarısız — üretim durduruldu (bakiye/izin kontrol et).`);
+        if (e.message === "İptal edildi") throw e;
+        if (vmode !== "kenburns") throw new Error(`Sahne ${i + 1}: AI video hatası — ${e.message.slice(0, 120)}`);
+        logStage("AI sahne başarısız, stok'a düşülüyor: " + e.message.slice(0, 100));
+      }
     }
     if (!videoPath) {
       const clipInfo = await findClip({

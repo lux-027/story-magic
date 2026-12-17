@@ -350,6 +350,33 @@ $("settingsRevertBtn")?.addEventListener("click", () => {
   toast("Değişiklikler geri alındı");
 });
 
+// AI video anahtarları — /api/keys'a yazılır, durum gösterilir
+$("aiKeysSaveBtn")?.addEventListener("click", async () => {
+  const payload = {};
+  const acc = $("keyKlingAcc")?.value.trim(), sec = $("keyKlingSec")?.value.trim(), rw = $("keyRunway")?.value.trim();
+  if (acc) payload.kling_access = acc;
+  if (sec) payload.kling_secret = sec;
+  if (rw) payload.runway = rw;
+  if (!Object.keys(payload).length) { toast("Kaydedilecek anahtar yok"); return; }
+  await fetch("/api/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  $("keyKlingAcc").value = $("keyKlingSec").value = $("keyRunway").value = "";
+  refreshAiKeyState();
+  const f = $("aiKeysSaved");
+  if (f) { f.style.opacity = "1"; setTimeout(() => f.style.opacity = "0", 1800); }
+});
+async function refreshAiKeyState() {
+  const el = $("aiKeyState");
+  if (!el) return;
+  try {
+    const d = await (await fetch("/api/aistatus")).json();
+    el.textContent = d.providers.length
+      ? "Aktif: " + d.providers.join(", ") + " — gerçek AI video üretilir"
+      : "Sağlayıcı yok — 'AI video' modu hata verir";
+    el.style.color = d.providers.length ? "var(--ok)" : "var(--muted)";
+  } catch { el.textContent = "—"; }
+}
+refreshAiKeyState();
+
 function updateCapPreview() {
   const t = $("capPrevText");
   if (!t) return;
