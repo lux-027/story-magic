@@ -6,3 +6,6 @@ data/output/
 data/errors.log
 data/*.bak
 data/*.tmp
+data/series.json
+data/settings.json
+data/schedule.json
