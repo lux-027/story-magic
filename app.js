@@ -488,16 +488,32 @@ function renderPromo() {
   const count = {};
   for (const s of allSeries) count[s.genre] = (count[s.genre] || 0) + s.episodes.filter(e => e.file).length;
   const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
-  const gimg = g => { const s = allSeries.find(x => x.genre === g); return s ? coverSrc(s) : "assets/" + (GENRE_COVERS[g] || "mystery") + ".jpg"; };
+  // tür adı → görsel dosyası (kategori kartlarının görselleri)
+  const imgOf = {};
+  [...cats, ...genres].forEach(([n, f]) => { if (!imgOf[n]) imgOf[n] = f; });
+  const gAsset = g => "assets/" + (imgOf[g] || "mystery") + ".jpg";
+
   const featGenre = promoData?.genre || "Korku ve Gerilim";
-  const cards = [{ tag: "ÖNE ÇIKAN", title: featGenre, sub: "Günün öne çıkan türü — hemen dene", genre: featGenre, wide: true,
-    img: promoData?.img || gimg(featGenre) }];
-  if (top && top[1] > 0) cards.push({ tag: "EN ÇOK ÜRETİLEN", title: top[0], sub: `${top[1]} bölüm üretildi — seriye devam et`, genre: top[0] });
+  const cards = [{ tag: "ÖNE ÇIKAN", title: featGenre, sub: "Günün öne çıkan türü — hemen dene", genre: featGenre,
+    img: promoData?.img || gAsset(featGenre) }];
+  if (top && top[1] > 0)
+    cards.push({ tag: "EN ÇOK ÜRETİLEN", title: top[0], sub: `${top[1]} bölüm üretildi — seriye devam et`, genre: top[0], img: gAsset(top[0]) });
   const last = allSeries[0];
-  if (last) cards.push({ tag: "SON HİKÂYEN", title: last.name, sub: `${last.episodes.length} bölümlük seri`, genre: last.genre, sid: last.id });
+  if (last) cards.push({ tag: "SON HİKÂYEN", title: last.name, sub: `${last.episodes.length} bölümlük seri`, genre: last.genre, sid: last.id, img: coverSrc(last) });
+
+  // 3 karta tamamla — güne göre dönen, birbirinden farklı tür görselleri
+  if (cards.length < 3) {
+    const used = new Set(cards.map(c => c.genre));
+    const pool = cats.map(([n, f]) => ({ n, f })).filter(x => !used.has(x.n));
+    const off = Math.floor(Date.now() / 86400000) % pool.length;
+    for (let i = 0; cards.length < 3 && i < pool.length; i++) {
+      const x = pool[(off + i) % pool.length];
+      cards.push({ tag: "KEŞFET", title: x.n, sub: "Bu türde video veya hikâye üret", genre: x.n, img: "assets/" + x.f + ".jpg" });
+    }
+  }
   box.innerHTML = cards.slice(0, 3).map(c => `
-    <div class="promo-card${c.wide ? " wide" : ""}" onclick="promoGo('${c.sid || ""}','${c.genre}')">
-      <img src="${c.img || (c.sid ? coverSrc(allSeries.find(x => x.id === c.sid)) : gimg(c.genre))}" alt="" onerror="this.style.display='none'">
+    <div class="promo-card" onclick="promoGo('${c.sid || ""}','${c.genre}')">
+      <img src="${c.img}" alt="" onerror="this.style.display='none'">
       <div class="pc-txt"><span class="pc-tag">${c.tag}</span><b>${c.title}</b><span class="pc-sub">${c.sub}</span></div>
     </div>`).join("");
 }
