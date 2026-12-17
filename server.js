@@ -127,10 +127,26 @@ function send(res, code, data, type = "application/json") {
   res.end(payload);
 }
 
-function serveFile(res, file) {
+function serveFile(res, file, req) {
   const ext = path.extname(file).toLowerCase();
   const type = MIME[ext] || "application/octet-stream";
-  res.writeHead(200, { "Content-Type": type });
+  const size = fs.statSync(file).size;
+  // Range isteği → video seek/metadata için şart (faststart olmadan da hızlı açılır)
+  const range = req?.headers?.range;
+  if (range) {
+    const m = range.match(/bytes=(\d*)-(\d*)/);
+    let start = m && m[1] !== "" ? parseInt(m[1]) : 0;
+    let end = m && m[2] !== "" ? parseInt(m[2]) : size - 1;
+    if (m && m[1] === "" && m[2] !== "") { start = Math.max(0, size - parseInt(m[2])); end = size - 1; }
+    end = Math.min(end, size - 1);
+    if (start >= size) { res.writeHead(416); return res.end(); }
+    res.writeHead(206, {
+      "Content-Type": type, "Accept-Ranges": "bytes",
+      "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": end - start + 1,
+    });
+    return fs.createReadStream(file, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { "Content-Type": type, "Accept-Ranges": "bytes", "Content-Length": size });
   fs.createReadStream(file).pipe(res);
 }
 
@@ -671,7 +687,7 @@ async function handler(req, res) {
   if (url.pathname.startsWith("/media/")) {
     const file = path.join(OUT_ROOT, decodeURIComponent(url.pathname.slice(7)));
     if (!file.startsWith(OUT_ROOT) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
-    return serveFile(res, file);
+    return serveFile(res, file, req);
   }
   let rel = decodeURIComponent(url.pathname);
   if (rel === "/") rel = "/index.html";
@@ -680,7 +696,7 @@ async function handler(req, res) {
     res.writeHead(404);
     return res.end("not found");
   }
-  serveFile(res, file);
+  serveFile(res, file, req);
 }
 
 if (require.main === module) {

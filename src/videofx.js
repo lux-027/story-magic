@@ -55,7 +55,7 @@ async function normalizeClip(input, output, needSeconds) {
     "-y", "-stream_loop", "-1", "-i", input,
     "-t", needSeconds.toFixed(3),
     "-vf", `setpts=PTS/${speed.toFixed(4)},scale=${VID_W}:${VID_H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${VID_W}:${VID_H},fps=30,eq=saturation=1.06:contrast=1.03`,
-    "-c:v", "libx264", "-preset", PRESET, "-crf", "20", "-pix_fmt", "yuv420p", ...ENC_LIMIT, "-c:a", "aac", "-b:a", "96k", output,
+    "-c:v", "libx264", "-preset", PRESET, "-crf", "20", "-pix_fmt", "yuv420p", ...ENC_LIMIT, "-movflags", "+faststart", "-c:a", "aac", "-b:a", "96k", output,
   ];
   await run(args);
   return output;
@@ -75,7 +75,7 @@ async function muxScene(video, audio, output, seconds) {
     await run([
       "-y", "-i", video, "-i", audio,
       "-t", seconds.toFixed(3),
-      "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", output,
+      "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", output,
     ]);
     return output;
   }
@@ -87,7 +87,7 @@ async function muxScene(video, audio, output, seconds) {
     "[0:a]volume=0.14,afade=t=in:st=0:d=0.4,afade=t=out:st=" + Math.max(0, seconds - 0.6).toFixed(2) + ":d=0.6[amb];" +
     "[1:a]volume=1.0[voice];[amb][voice]amix=inputs=2:duration=first:dropout_transition=0[aout]",
     "-map", "0:v", "-map", "[aout]",
-    "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", output,
+    "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", output,
   ]);
   return output;
 }
@@ -99,7 +99,7 @@ async function concatScenes(files, output) {
   try {
     await run(["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c:v", "copy", "-c:a", "copy", output]);
   } catch {
-    await run(["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c:v", "libx264", "-preset", PRESET, "-crf", "19", ...ENC_LIMIT, "-c:a", "aac", "-b:a", "160k", output]);
+    await run(["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c:v", "libx264", "-preset", PRESET, "-crf", "19", ...ENC_LIMIT, "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", output]);
   }
   fs.unlinkSync(listPath);
   return output;
@@ -146,7 +146,7 @@ async function burnSubtitles(input, assContent, output) {
   await run([
     "-y", "-i", path.resolve(input),
     "-vf", `subtitles='${file}'`,
-    "-c:v", "libx264", "-preset", PRESET, "-crf", "19", ...ENC_LIMIT, "-c:a", "copy", outputName,
+    "-c:v", "libx264", "-preset", PRESET, "-crf", "19", ...ENC_LIMIT, "-c:a", "copy", "-movflags", "+faststart", outputName,
   ], 600000, path.dirname(assPath));
   return output;
 }
