@@ -258,11 +258,12 @@ body.mode-series .single-only{display:none}
 .promo-collage img{width:82px;height:116px;object-fit:cover;border-radius:7px;
   box-shadow:0 5px 16px rgba(0,0,0,.5);display:block}
 @media (max-width:860px){
-  .promo-hero{flex-direction:column;align-items:stretch;min-height:0}
-  .promo-txt{max-width:100%;padding:20px 22px 6px}
-  .promo-collage{position:static;transform:none;display:flex;gap:8px;grid-template-columns:none;
-    padding:10px 0 0;margin:0 -8px -40px 10px}
-  .promo-collage img{width:56px;height:80px;transform:rotate(8deg)}
+  .promo-hero{min-height:170px}
+  .promo-txt{max-width:60%;padding:22px 24px}
+  .promo-txt h2{font-size:19px}
+  .promo-txt p{font-size:11.5px}
+  .promo-collage{right:-34px;grid-template-columns:repeat(3,60px);gap:7px}
+  .promo-collage img{width:60px;height:84px;border-radius:6px}
 }
 .promo-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px;margin-bottom:18px}
 .promo-card{position:relative;height:118px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
