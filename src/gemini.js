@@ -35,9 +35,74 @@ async function generateJson(key, prompt) {
   throw new Error("Yapay zekâ yanıtı alınamadı: " + errors.slice(-2).join(" | "));
 }
 
+// ---- Yaratıcı tohum havuzları: her üretimde farklı kombinasyon ----
+const SEEDS = {
+  structures: [
+    "non-linear timeline — 'before' and 'after' scenes interleave until they collide",
+    "told entirely through discovered recordings, voicemails or letters",
+    "unreliable narrator — the narrator hides a key truth from the audience",
+    "time loop — the protagonist relives the same night; each loop reveals more",
+    "countdown — each episode is one step closer to a known deadline",
+    "two parallel protagonists whose paths collide only in the finale",
+    "in medias res — open on the catastrophe, then rewind to its origin",
+    "nested story — a character tells a tale that slowly turns real",
+    "countdown geography — each episode a different floor/room of one place",
+  ],
+  worlds: [
+    "a decaying Ottoman-era mansion on a remote Aegean island",
+    "a 1990s Turkish internet café after closing time",
+    "a night ferry crossing the Bosphorus during a blackout",
+    "a mountain weather station cut off by a freak blizzard",
+    "an abandoned Soviet-era research outpost in Central Anatolia",
+    "a late-night radio station in a half-empty tower block",
+    "a fishing village where every door is open except one house",
+    "the last working lighthouse on the Black Sea coast",
+    "an unopened metro line beneath the city, still lit at night",
+    "a luxury hotel standing empty in the dead of off-season",
+    "a night-shift toll booth on a road that leads nowhere on maps",
+    "a family photo studio whose old negatives reveal strangers",
+    "a sleeper train crossing Anatolia with one carriage off-limits",
+    "a floating fish farm anchored far offshore",
+  ],
+  protagonists: [
+    "a retired clockmaker who notices time behaving wrong",
+    "a deaf cartographer who maps sounds others cannot hear",
+    "a night-shift nurse alone in a sealed hospital ward",
+    "a failed stage illusionist who sees through every trick but one",
+    "a courtroom sketch artist drawing things that were not there",
+    "a gravedigger who finds a fresh grave dug before anyone died",
+    "a sound engineer restoring a damaged voice recording",
+    "a wedding videographer whose footage keeps changing",
+    "a harbor crane operator who sees things on the water at night",
+    "a census taker counting a house that shouldn't exist",
+  ],
+  engines: [
+    "the person begging for help caused the disaster",
+    "the safe place turns out to be the dangerous one",
+    "the protagonist is what everyone else is afraid of",
+    "the mystery was solved long ago — the cover-up is the horror",
+    "every clue was planted by the protagonist's future self",
+    "the threat is not hunting the protagonist — it is guarding them",
+    "the whole town knows the truth; only the newcomer doesn't",
+    "what looks supernatural has a human hand — which is worse",
+    "the missing person is actually hiding FROM the protagonist",
+    "the version the audience hears is the villain's telling",
+  ],
+};
+const FORBIDDEN_TROPES = "mysterious phone messages, found diary/ledger, cursed mirror, haunted doll, sleep paralysis, stalker inside the walls, black-eyed stranger knocking at night";
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
 // AŞAMA 1: Sabit karakter ve mekân kartı (Character & World Bible)
-async function createWorldBible(key, { genre, episodeCount, episodeSeconds, idea, language }) {
+async function createWorldBible(key, { genre, episodeCount, episodeSeconds, idea, language, avoid }) {
   const lang = language === "en" ? "English" : "Turkish (Türkçe)";
+  const seed = `CREATIVE DIRECTION (mandatory — build the story AROUND these, never default to tropes):
+- Narrative device: ${pick(SEEDS.structures)}
+- Setting seed (adapt freely but keep its spirit): ${pick(SEEDS.worlds)}
+- Protagonist archetype: ${pick(SEEDS.protagonists)}
+- Twist engine: ${pick(SEEDS.engines)}
+FORBIDDEN this time (overused): ${FORBIDDEN_TROPES}
+${avoid ? "Existing stories — your premise must be clearly DIFFERENT from all of these: " + avoid : ""}`;
+
   const prompt = `You are a premium serialized-fiction showrunner for vertical YouTube Shorts.
 Design ONE binge-worthy episodic micro-series with a FIXED character and world bible.
 
@@ -45,10 +110,13 @@ Genre: ${genre}
 Language: ${lang}
 Target episode count: ${episodeCount}
 Episode length: about ${episodeSeconds} seconds each.
-${idea ? "User idea: " + idea : "Create the concept yourself."}
+${idea ? "User idea (respect it, still apply the creative direction where compatible): " + idea : "Create the concept yourself."}
+
+${seed}
 
 Requirements:
-- Original, safe fiction. No real-person defamation, no instructions for harm, no graphic gore.
+- Original, surprising, specific — a premise that does NOT feel like generic creepypasta. Name specific places, objects, professions.
+- No real-person defamation, no instructions for harm, no graphic gore.
 - A strong central mystery and continuous escalation.
 - "characters": array of 1-3 recurring characters. For EACH write:
   * "name", "role"
@@ -154,12 +222,24 @@ ${instruction}`;
 async function createSingleScenes(key, { category, tone, seconds, idea, language }) {
   const lang = language === "en" ? "English" : "Turkish (Türkçe)";
   const words = Math.round(seconds * 2.3);
+  const domains = ["deep-sea biology", "lost languages", "medieval medicine", "space debris", "insect societies",
+    "abandoned megastructures", "extreme weather events", "forgotten Olympic sports", "shipwreck archaeology",
+    "brain anomalies", "vanished countries", "animal navigation", "food history", "ancient cryptography",
+    "unsolved aviation cases", "underground cities", "sound and acoustics oddities", "botany warfare",
+    "desert phenomena", "antarctic expeditions", "medieval trade routes", "everyday object origins"];
+  const angles = ["tell it backwards starting from the shocking outcome", "one object passing through different owners across centuries",
+    "the day everything almost didn't happen", "the last person alive who remembers it", "what the official story hides",
+    "myth vs documented truth", "the smallest detail that changed everything", "a place where the laws of the ordinary bend"];
+  const seed = `FRESHNESS SEED — pick an unusual subject within this domain: ${pick(domains)}.
+Preferred storytelling angle: ${pick(angles)}.
+Avoid the most obvious/viral facts (no honey never spoils, no octopus three hearts, no Cleopatra pyramid gap).`;
   const prompt = `You are a viral YouTube Shorts writer-director.
 Create ONE standalone vertical short video script.
 Category: ${category}
 Tone: ${tone}
 Language of narration: ${lang}
-${idea ? "Topic required: " + idea : "Pick a fascinating little-known fact yourself."}
+${seed}
+${idea ? "Topic required (overrides seed): " + idea : "Pick a fascinating little-known subject yourself."}
 
 Rules:
 - Total narration at least ${words} words (about ${seconds} seconds of speech), in ${Math.max(4, Math.round(seconds / 12))}-${Math.max(6, Math.round(seconds / 9))} scenes.

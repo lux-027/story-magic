@@ -440,11 +440,15 @@ async function api(req, res, url) {
     (async () => {
       try {
         j.progress("Evren ve karakter kartı oluşturuluyor", 20);
+        const avoid = readJson(SERIES_FILE, [])
+          .map(s => `"${s.name}": ${(s.concept || "").slice(0, 90)}`)
+          .filter(x => x.length > 8).join(" | ");
         const series = await createWorldBible(k.gemini, {
           genre: b.genre || "Korku ve Gerilim",
           episodeCount: b.episodeCount || 10,
           episodeSeconds: b.episodeSeconds || 90,
           idea: b.idea || "", language: readJson(SETTINGS_FILE, {}).language || "tr",
+          avoid,
         });
         series.id = crypto.randomBytes(8).toString("hex");
         series.active = true; series.approved = false;
