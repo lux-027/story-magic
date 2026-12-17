@@ -71,6 +71,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.3px}
 .panel-head p{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.45}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media(max-width:1000px){.grid2{grid-template-columns:1fr}}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 /* ---- Mod seçici ---- */
 .mode-seg{display:inline-flex;background:var(--input);border:1px solid var(--line);
@@ -429,6 +430,12 @@ a{color:var(--accent)}
   .promo-card .pc-txt b{font-size:11.5px}
   .promo-card .pc-sub{display:none}
   #lastVideoBody .video-inline{max-height:300px}
+  .strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px;overflow:visible;padding:4px 0 12px}
+  .strip .vcard{flex:none;min-width:0;width:auto}
+  .strip .vcard img{height:66px}
+  .strip .vcard .cap{padding:7px 9px 9px}
+  .strip .vcard .cap b{font-size:11.5px}
+  .strip .vcard .cap span{font-size:10px}
   .promo-txt h2{font-size:20px}
   .grid2{grid-template-columns:1fr}
   nav{top:auto;bottom:0;left:0;right:0;width:auto;height:66px;flex-direction:row;justify-content:center;gap:4px;padding:0;border-right:none;border-top:1px solid var(--line)}
@@ -535,24 +542,20 @@ a{color:var(--accent)}
     <div class="cardlabel">Anlatım tonu <span class="help" title="Metnin ve seslendirmenin havası.">?</span></div>
     <div class="strip" id="toneStrip"></div>
 
-    <div class="grid2" style="margin-top:6px">
-      <div>
-        <div class="cardlabel">Dil</div>
-        <select class="fselect" id="setLang"><option value="tr" selected>Türkçe</option><option value="en">English</option></select>
-        <div class="cardlabel">Video süresi</div>
-        <select class="fselect" id="singleDurSel"><option value="30">30 saniye</option><option value="45" selected>45 saniye</option><option value="60">60 saniye</option></select>
-        <div class="cardlabel">Konuşma hızı</div>
-        <select class="fselect" id="setRate"><option value="+0%" selected>Normal</option><option value="+8%">Biraz hızlı</option><option value="+15%">Hızlı</option></select>
-        <div class="cardlabel">Video üretimi <span class="help" title="AI: sahneler yapay zekâ görselleriyle canlandırılır (Kling/Runway anahtarı varsa gerçek video, yoksa sinematik hareket). Stok: hazır video klipleri.">?</span></div>
-        <select class="fselect" id="vidModeSel"><option value="auto" selected>AI animasyon — otomatik</option><option value="kenburns">AI animasyon — sadece hareketli kare</option><option value="stock">Stok video klipleri</option></select>
-      </div>
-      <div>
-        <div class="cardlabel">Altyazı rengi</div>
-        <select class="fselect" id="setCapColor"><option selected>Sarı</option><option>Beyaz</option><option>Yeşil</option><option>Turuncu</option></select>
-        <div class="cardlabel">Altyazı tipi</div>
-        <select class="fselect" id="setCapFont"><option selected>Modern</option><option>Güçlü</option><option>Sinematik</option><option>Temiz</option><option>Klasik</option><option>El Yazısı</option><option>Konsol</option><option>Retro</option><option>Yuvarlak</option></select>
-        <div class="capprev"><span class="mnt"></span><span class="tag">ÖNİZLEME</span><b id="capPrevText">MagicStory</b></div>
-      </div>
+    <div class="fgrid" style="margin-top:6px">
+      <div class="field"><div class="cardlabel">Dil</div>
+        <select class="fselect" id="setLang"><option value="tr" selected>Türkçe</option><option value="en">English</option></select></div>
+      <div class="field"><div class="cardlabel">Video süresi</div>
+        <select class="fselect" id="singleDurSel"><option value="30">30 saniye</option><option value="45" selected>45 saniye</option><option value="60">60 saniye</option></select></div>
+      <div class="field"><div class="cardlabel">Konuşma hızı</div>
+        <select class="fselect" id="setRate"><option value="+0%" selected>Normal</option><option value="+8%">Biraz hızlı</option><option value="+15%">Hızlı</option></select></div>
+      <div class="field"><div class="cardlabel">Video üretimi <span class="help" title="AI: sahneler yapay zekâ görselleriyle canlandırılır (Kling/Runway anahtarı varsa gerçek video, yoksa sinematik hareket). Stok: hazır video klipleri.">?</span></div>
+        <select class="fselect" id="vidModeSel"><option value="auto" selected>AI animasyon — otomatik</option><option value="kenburns">AI animasyon — sadece hareketli kare</option><option value="stock">Stok video klipleri</option></select></div>
+      <div class="field"><div class="cardlabel">Altyazı rengi</div>
+        <select class="fselect" id="setCapColor"><option selected>Sarı</option><option>Beyaz</option><option>Yeşil</option><option>Turuncu</option></select></div>
+      <div class="field"><div class="cardlabel">Altyazı tipi</div>
+        <select class="fselect" id="setCapFont"><option selected>Modern</option><option>Güçlü</option><option>Sinematik</option><option>Temiz</option><option>Klasik</option><option>El Yazısı</option><option>Konsol</option><option>Retro</option><option>Yuvarlak</option></select></div>
+      <div class="field" style="grid-column:1/-1"><div class="capprev"><span class="mnt"></span><span class="tag">ÖNİZLEME</span><b id="capPrevText">MagicStory</b></div></div>
     </div>
     <div class="actions" style="margin-top:16px;display:flex;align-items:center;gap:12px">
       <button class="btn-primary" id="settingsSaveBtn" disabled>Ayarları kaydet</button>
