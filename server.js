@@ -15,6 +15,7 @@ const ON_VERCEL = !!process.env.VERCEL;
 const DATA = ON_VERCEL ? "/tmp/magicstory-data" : path.join(ROOT, "data");
 const KEYS_FILE = path.join(DATA, "keys.json");
 const SERIES_FILE = path.join(DATA, "series.json");
+const TOMB_FILE = path.join(DATA, "deleted.json"); // silinen seri id'leri — geri ekleme yasağı
 const SETTINGS_FILE = path.join(DATA, "settings.json");
 const HISTORY_FILE = path.join(DATA, "history.json");
 fs.mkdirSync(DATA, { recursive: true });
@@ -137,8 +138,10 @@ function activeSeries() {
   const list = readJson(SERIES_FILE, []);
   return list.find(s => s.active) || list[0] || null;
 }
+const tombstones = () => new Set(readJson(TOMB_FILE, []));
 function saveSeries(series) {
-  const list = readJson(SERIES_FILE, []).filter(s => s.id !== series.id);
+  if (tombstones().has(series.id)) return; // silinmiş seriyi hiçbir arka plan işi geri getiremez
+  const list = readJson(SERIES_FILE, []).filter(s => s.id !== series.id && !tombstones().has(s.id));
   list.unshift(series);
   writeJson(SERIES_FILE, list);
 }
@@ -374,7 +377,8 @@ async function api(req, res, url) {
 
   // ---- Seri ----
   if (p === "/api/series/list" && req.method === "GET") {
-    return send(res, 200, readJson(SERIES_FILE, []));
+    const tombs = tombstones();
+    return send(res, 200, readJson(SERIES_FILE, []).filter(s => !tombs.has(s.id)));
   }
 
   if (p === "/api/series/activate" && req.method === "POST") {
@@ -452,6 +456,8 @@ async function api(req, res, url) {
     const s = list.find(x => x.id === b.seriesId);
     if (!s) return send(res, 404, { error: "Seri bulunamadı" });
     if (productionBusy()) return send(res, 409, { error: "Üretim sürüyor — bitince tekrar dene." });
+    const tombs = readJson(TOMB_FILE, []);
+    if (!tombs.includes(s.id)) writeJson(TOMB_FILE, [...tombs, s.id].slice(-200));
     writeJson(SERIES_FILE, list.filter(x => x.id !== s.id));
     // kapak, bölüm görselleri ve üretilmiş videoları temizle
     try {
@@ -694,7 +700,15 @@ if (require.main === module) {
         try { if (await saveSeriesCover(s, k)) changed = true; } catch {}
         try { if (await saveEpisodeImages(s, k)) changed = true; } catch {}
       }
-      if (changed) writeJson(SERIES_FILE, list);
+      if (changed) {
+        // backfill sırasında silinen/eski kopya kalmasın — güncel dosyayla birleştir
+        const tombs = tombstones();
+        const byId = new Map(list.map(s => [s.id, s]));
+        const merged = readJson(SERIES_FILE, [])
+          .map(s => (byId.has(s.id) && !tombs.has(s.id)) ? byId.get(s.id) : s)
+          .filter(s => !tombs.has(s.id));
+        writeJson(SERIES_FILE, merged);
+      }
     } catch (e) { logErr("coverBackfill", e); }
   }, 5000);
 }
