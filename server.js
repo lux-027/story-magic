@@ -8,6 +8,7 @@ const { createWorldBible, createSingleScenes, generateCoverImage, generateCoverP
 const { produceEpisode, OUT_ROOT } = require("./src/pipeline");
 const { findCoverPhoto, download } = require("./src/stock");
 const { stampCoverTitle } = require("./src/videofx");
+const aivid = require("./src/aivid");
 
 const PORT = process.env.PORT || 5173;
 const ROOT = __dirname;
@@ -81,6 +82,21 @@ function finishJob(j) { j.done = true; j.finishedAt = Date.now(); writeJob(j); }
 function videoOk(result) {
   try { return !!(result?.file && fs.existsSync(result.file) && fs.statSync(result.file).size > 200 * 1024); }
   catch { return false; }
+}
+
+// Üretim bitince YouTube'a otomatik yükle (ayar açıksa ve kanal bağlıysa)
+async function maybeAutoUpload(result, settings, item) {
+  if (!settings.autoUpload || !yt.tokens()) return;
+  try {
+    const id = await yt.uploadVideo({
+      file: result.file, title: result.title, description: result.description, tags: result.tags,
+      privacy: settings.privacy || "private", madeForKids: settings.madeForKids === true,
+    });
+    item.uploaded = true; item.youtubeId = id;
+    const hist = readJson(HISTORY_FILE, []);
+    const h = hist.find(x => x.fileName === item.fileName);
+    if (h) { h.uploaded = true; h.youtubeId = id; writeJson(HISTORY_FILE, hist); }
+  } catch (e) { logErr("autoUpload", e); }
 }
 
 function avgProductionMs() {
@@ -297,6 +313,15 @@ async function api(req, res, url) {
 
   if (p === "/api/schedule" && req.method === "GET") {
     return send(res, 200, loadSched());
+  }
+
+  if (p === "/api/promo" && req.method === "GET") {
+    const f = featuredToday();
+    const file = promoFile(f.genre);
+    const img = fs.existsSync(file) && fs.statSync(file).size > 20000
+      ? `assets/promo/${path.basename(file)}` : null;
+    if (!img) ensurePromoBanner(); // eksikse arka planda üret
+    return send(res, 200, { genre: f.genre, img });
   }
 
   if (p === "/api/errors" && req.method === "GET") {
@@ -548,6 +573,7 @@ async function api(req, res, url) {
         const hist = readJson(HISTORY_FILE, []);
         hist.unshift({ ...result, series: s.name, episode: epNum, date: new Date().toISOString(), uploaded: false, durationMs: Date.now() - j.startedAt });
         writeJson(HISTORY_FILE, hist.slice(0, 60));
+        await maybeAutoUpload(result, settings, hist[0]);
         j.result = result; finishJob(j);
       } catch (e) { j.error = e.message; finishJob(j); }
     })();
@@ -630,6 +656,7 @@ async function runSingleJob(j, k, opts = {}) {
     const hist = readJson(HISTORY_FILE, []);
     hist.unshift({ ...result, series: "Tekli video", episode: 0, date: new Date().toISOString(), uploaded: false, durationMs: Date.now() - j.startedAt });
     writeJson(HISTORY_FILE, hist.slice(0, 60));
+    await maybeAutoUpload(result, settings, hist[0]);
     j.result = result;
   } catch (e) { j.error = e.message; }
   finishJob(j);
@@ -660,8 +687,9 @@ setInterval(async () => {
   const ep = s.episodes.find(e => !e.file);
   if (!ep) return;
   const j = makeJob({ kind: "episode", title: `${s.name} — Bölüm ${ep.number}`, series: s.name });
+  const sSettings = { language: "tr", captions: true, ...readJson(SETTINGS_FILE, {}) };
   try {
-    const result = await produceEpisode({ keys: k, series: s, episode: ep, settings: { language: "tr", captions: true, ...readJson(SETTINGS_FILE, {}) }, job: j });
+    const result = await produceEpisode({ keys: k, series: s, episode: ep, settings: sSettings, job: j });
     if (!videoOk(result)) throw new Error("Üretilen video bozuk çıktı — tekrar dene.");
     ep.file = result.fileName; ep.title = result.title; ep.status = "Üretildi";
     ep.producedAt = new Date().toISOString();
@@ -669,6 +697,7 @@ setInterval(async () => {
     const hist = readJson(HISTORY_FILE, []);
     hist.unshift({ ...result, series: s.name, episode: ep.number, date: new Date().toISOString(), uploaded: false, durationMs: Date.now() - j.startedAt });
     writeJson(HISTORY_FILE, hist.slice(0, 60));
+    await maybeAutoUpload(result, sSettings, hist[0]);
     j.result = result;
   } catch (e) { j.error = e.message; }
   finishJob(j);
@@ -676,6 +705,28 @@ setInterval(async () => {
 
 function proto(req) {
   return req.headers["x-forwarded-proto"] || "http";
+}
+
+// ---- Öne çıkan banner: günün türüne göre FLUX ile geniş banner üretilir ----
+const PROMO_DIR = path.join(ROOT, "assets", "promo");
+const FEATURED = [
+  { genre: "Korku ve Gerilim", en: "dark horror corridor, shadowy silhouette figure in fog, flickering cold light, dread atmosphere" },
+  { genre: "Gizem", en: "noir mystery scene, detective evidence board with red strings, rainy window, dim lamp light" },
+  { genre: "Bilim Kurgu", en: "futuristic sci-fi megacity panorama at dusk, neon lights, spacecraft in sky, epic scale" },
+  { genre: "Karanlık Fantastik", en: "dark enchanted forest, glowing magical mist between twisted trees, ethereal light rays" },
+];
+const featuredToday = () => FEATURED[Math.floor(Date.now() / 86400000) % FEATURED.length];
+const promoSlug = g => g.toLowerCase().replace(/[^\w]+/g, "-").replace(/^-+|-+$/g, "");
+const promoFile = g => path.join(PROMO_DIR, `banner-${promoSlug(g)}.jpg`);
+async function ensurePromoBanner() {
+  const f = featuredToday();
+  const file = promoFile(f.genre);
+  if (fs.existsSync(file) && fs.statSync(file).size > 20000) return;
+  try {
+    fs.mkdirSync(PROMO_DIR, { recursive: true });
+    const prompt = `Wide cinematic banner image, horizontal 2:1 film still. Scene: ${f.en}. Dramatic movie lighting, atmospheric depth, high detail, film grain. No text, no letters, no watermark.`;
+    await aivid.fluxImage(prompt, file, 7331, 1280, 640);
+  } catch (e) { logErr("promoBanner", e); }
 }
 
 async function handler(req, res) {
@@ -725,6 +776,7 @@ if (require.main === module) {
           .filter(s => !tombs.has(s.id));
         writeJson(SERIES_FILE, merged);
       }
+      try { await ensurePromoBanner(); } catch {}
     } catch (e) { logErr("coverBackfill", e); }
   }, 5000);
 }

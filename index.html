@@ -265,6 +265,10 @@ body.mode-series .single-only{display:none}
 .promo-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .promo-card::after{content:"";position:absolute;inset:0;
   background:linear-gradient(180deg,rgba(10,10,14,.15) 25%,rgba(10,10,14,.92))}
+.promo-card.wide{grid-column:1/-1;height:168px}
+.promo-card.wide .pc-txt{left:22px;right:22px;bottom:16px}
+.promo-card.wide .pc-txt b{font-size:21px}
+.promo-card.wide .pc-sub{font-size:12px}
 .promo-card .pc-txt{position:absolute;left:14px;right:14px;bottom:11px;z-index:2}
 .promo-card .pc-tag{font-size:9px;font-weight:800;letter-spacing:1.2px;color:var(--accent)}
 .promo-card .pc-txt b{display:block;font-size:14px;margin-top:2px}
@@ -632,6 +636,8 @@ a{color:var(--accent)}
     <select class="fselect" id="setPrivacy"><option value="private" selected>Gizli — sadece sen görürsün</option><option value="unlisted">Liste dışı — linki olan görür</option><option value="public">Herkese açık</option></select>
     <div class="cardlabel">Çocuk içeriği <span class="help" title="Açık: videolar 'çocuklara özel' işaretlenir — YouTube yorumları ve kişiselleştirilmiş reklamları kapatır. Çocuk kategorileri için aç, diğerleri için kapalı tut.">?</span></div>
     <select class="fselect" id="setKids"><option value="no" selected>Hayır — genel izleyici</option><option value="yes">Evet — çocuklara özel</option></select>
+    <div class="cardlabel">Otomatik yükleme <span class="help" title="Açık: her video üretilir üretilmez bağlı YouTube kanalına otomatik yüklenir (yukarıdaki gizlilik ayarıyla).">?</span></div>
+    <select class="fselect" id="setAutoUpload"><option value="no" selected>Kapalı — videoları Geçmiş'ten elle yükle</option><option value="yes">Açık — üretim bitince otomatik yükle</option></select>
   </div>
 </section>
 

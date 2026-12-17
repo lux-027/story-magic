@@ -300,6 +300,7 @@ function collectSettings() {
     tone: selectedCardName("toneStrip"),
     privacy: $("setPrivacy").value,
     madeForKids: $("setKids").value === "yes",
+    autoUpload: $("setAutoUpload")?.value === "yes",
     videoMode: $("vidModeSel")?.value || "auto",
   };
 }
@@ -310,7 +311,7 @@ function saveSettings() {
   const r = $("settingsRevertBtn");
   if (r) r.style.display = "";
 }
-["setLang", "setRate", "setCapColor", "setCapFont", "setPrivacy", "setKids", "singleDurSel", "vidModeSel"].forEach(id => {
+["setLang", "setRate", "setCapColor", "setCapFont", "setPrivacy", "setKids", "setAutoUpload", "singleDurSel", "vidModeSel"].forEach(id => {
   $(id)?.addEventListener("change", () => { saveSettings(); updateCapPreview(); });
 });
 $("settingsSaveBtn")?.addEventListener("click", async () => {
@@ -328,7 +329,7 @@ function snapshotForm() {
   return {
     language: $("setLang")?.value, rate: $("setRate")?.value, captionColor: $("setCapColor")?.value,
     captionFont: $("setCapFont")?.value, privacy: $("setPrivacy")?.value, kids: $("setKids")?.value,
-    dur: $("singleDurSel")?.value, videoMode: $("vidModeSel")?.value,
+    dur: $("singleDurSel")?.value, videoMode: $("vidModeSel")?.value, autoUpload: $("setAutoUpload")?.value,
     category: selectedCardName("catStrip"), tone: selectedCardName("toneStrip"),
   };
 }
@@ -342,6 +343,7 @@ function restoreForm(s) {
   if (s.kids && $("setKids")) $("setKids").value = s.kids;
   if (s.dur && $("singleDurSel")) $("singleDurSel").value = s.dur;
   if (s.videoMode && $("vidModeSel")) $("vidModeSel").value = s.videoMode;
+  if (s.autoUpload && $("setAutoUpload")) $("setAutoUpload").value = s.autoUpload;
   if (s.category) selectCardByName("catStrip", s.category);
   if (s.tone) selectCardByName("toneStrip", s.tone);
   updateCapPreview();
@@ -372,6 +374,7 @@ function applySettings(st) {
   if (st.category) { selectCardByName("catStrip", st.category); if ($("studioCatSel")) $("studioCatSel").value = st.category; }
   if (st.tone) selectCardByName("toneStrip", st.tone);
   if (st.videoMode && $("vidModeSel")) $("vidModeSel").value = st.videoMode;
+  if ($("setAutoUpload")) $("setAutoUpload").value = st.autoUpload ? "yes" : "no";
   updateCapPreview();
   savedFormSnapshot = snapshotForm();
 }
@@ -486,17 +489,26 @@ function renderPromo() {
   for (const s of allSeries) count[s.genre] = (count[s.genre] || 0) + s.episodes.filter(e => e.file).length;
   const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
   const gimg = g => { const s = allSeries.find(x => x.genre === g); return s ? coverSrc(s) : "assets/" + (GENRE_COVERS[g] || "mystery") + ".jpg"; };
-  const cards = [];
+  const featGenre = promoData?.genre || "Korku ve Gerilim";
+  const cards = [{ tag: "ÖNE ÇIKAN", title: featGenre, sub: "Günün öne çıkan türü — hemen dene", genre: featGenre, wide: true,
+    img: promoData?.img || gimg(featGenre) }];
   if (top && top[1] > 0) cards.push({ tag: "EN ÇOK ÜRETİLEN", title: top[0], sub: `${top[1]} bölüm üretildi — seriye devam et`, genre: top[0] });
   const last = allSeries[0];
   if (last) cards.push({ tag: "SON HİKÂYEN", title: last.name, sub: `${last.episodes.length} bölümlük seri`, genre: last.genre, sid: last.id });
-  cards.push({ tag: "ÖNE ÇIKAN", title: "Korku ve Gerilim", sub: "İzleyiciyi bağlayan kategori — hemen dene", genre: "Korku ve Gerilim" });
   box.innerHTML = cards.slice(0, 3).map(c => `
-    <div class="promo-card" onclick="promoGo('${c.sid || ""}','${c.genre}')">
-      <img src="${c.sid ? coverSrc(allSeries.find(x => x.id === c.sid)) : gimg(c.genre)}" alt="" onerror="this.style.display='none'">
+    <div class="promo-card${c.wide ? " wide" : ""}" onclick="promoGo('${c.sid || ""}','${c.genre}')">
+      <img src="${c.img || (c.sid ? coverSrc(allSeries.find(x => x.id === c.sid)) : gimg(c.genre))}" alt="" onerror="this.style.display='none'">
       <div class="pc-txt"><span class="pc-tag">${c.tag}</span><b>${c.title}</b><span class="pc-sub">${c.sub}</span></div>
     </div>`).join("");
 }
+let promoData = null, promoLoading = false;
+function loadPromo() {
+  if (promoLoading) return;
+  promoLoading = true;
+  fetch("/api/promo").then(r => r.json()).then(d => { promoData = d; promoLoading = false; renderPromo(); })
+    .catch(() => { promoLoading = false; });
+}
+loadPromo();
 window.promoGo = (sid, genre) => {
   showPage("contentPage");
   if (sid) { openSeries(sid); return; }
