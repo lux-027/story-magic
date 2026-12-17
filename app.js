@@ -439,14 +439,23 @@ function seriesRowHtml(s, sel, onClick) {
 }
 
 function seriesCardEl(s) {
-  return seriesRowHtml(s, false, `openSeries('${s.id}')`);
+  const done = s.episodes.filter(e => e.file).length;
+  const finished = done >= s.episodes.length;
+  return `<div class="scard" onclick="openSeries('${s.id}')">
+    <img class="scard-img" src="${coverSrc(s)}" alt="" onerror="this.src='assets/${GENRE_COVERS[s.genre] || "mystery"}.jpg'">
+    <span class="scard-tag${finished ? " done" : ""}">${finished ? "Bitti" : "Aktif"}</span>
+    <div class="scard-body">
+      <b>${s.name}</b>
+      <span>${s.genre || "Hikâye"} · ${done}/${s.episodes.length} bölüm üretildi</span>
+    </div>
+  </div>`;
 }
 function renderSeriesGrid() {
   const grid = $("seriesGrid");
   if (!grid) return;
   grid.innerHTML = allSeries.length
     ? allSeries.map(seriesCardEl).join("")
-    : '<p class="sub">Henüz hikâye yok — yukarıdan ilk serini oluştur.</p>';
+    : '<p class="sub">Henüz hikâye yok — İçerik ve ses sayfasından ilk serini oluştur.</p>';
 }
 
 window.shareSite = async () => {
