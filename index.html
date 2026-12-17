@@ -415,7 +415,7 @@ a{color:var(--accent)}
       <p id="autoDesc">Açıkken, Zamanlama sayfasındaki saatlerde sıradaki bölüm kendiliğinden üretilir.</p>
       <div class="actions">
         <button class="btn-primary" id="autoBtn">Otomatiği başlat</button>
-        <button class="btn-secondary" onclick="showPage('schedulePage')">Saatleri ayarla</button>
+        <button class="btn-secondary" onclick="showPage('youtubePage')">Saatleri ayarla</button>
       </div>
     </div>
     <div class="bignum" id="todayCount">0</div>
@@ -582,31 +582,7 @@ a{color:var(--accent)}
   </div>
 </section>
 
-<!-- ============ ZAMANLAMA ============ -->
-<section class="page app-page" id="schedulePage">
-  <h1>Zamanlama</h1>
-  <p class="sub">Otomatik üretim sıklığını ve yayın saatlerini ayarla — değişiklikler Kaydet ile uygulanır.</p>
-  <div class="grid2" style="margin-top:18px">
-    <div class="panel">
-      <div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></div>
-      <div><h2>Günlük plan</h2><p>Bilgi amaçlı planlama — üretim saatlerde gerçekleşir.</p></div></div>
-      <div class="cardlabel">Günlük video sayısı</div>
-      <select class="fselect" id="schedCount"><option value="1" selected>1 video</option><option value="2">2 video</option><option value="3">3 video</option></select>
-      <div class="cardlabel">Günler</div>
-      <select class="fselect" id="schedDays"><option value="daily" selected>Her gün</option><option value="weekdays">Hafta içi</option><option value="weekend">Hafta sonu</option></select>
-    </div>
-    <div class="panel">
-      <div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 1.8"/></svg></div>
-      <div><h2>Yayın saatleri</h2><p>SS:DD formatında — her saatte sıradaki bölüm üretilir.</p></div></div>
-      <div class="slot-grid" id="slotGrid"></div>
-      <p class="sub" style="margin-top:10px;font-size:12px">Slot sayısı günlük video sayısına göre otomatik ayarlanır.</p>
-    </div>
-  </div>
-  <div style="display:flex;align-items:center">
-    <button class="btn-primary" id="schedSaveBtn">Kaydet</button>
-    <span class="saved-flash" id="schedStatus">✓ Kaydedildi</span>
-  </div>
-</section>
+<!-- Zamanlama içeriği YouTube sayfasına taşındı -->
 
 <!-- ============ YOUTUBE ============ -->
 <section class="page app-page" id="youtubePage">
@@ -638,6 +614,30 @@ a{color:var(--accent)}
     <select class="fselect" id="setKids"><option value="no" selected>Hayır — genel izleyici</option><option value="yes">Evet — çocuklara özel</option></select>
     <div class="cardlabel">Otomatik yükleme <span class="help" title="Açık: her video üretilir üretilmez bağlı YouTube kanalına otomatik yüklenir (yukarıdaki gizlilik ayarıyla).">?</span></div>
     <select class="fselect" id="setAutoUpload"><option value="no" selected>Kapalı — videoları Geçmiş'ten elle yükle</option><option value="yes">Açık — üretim bitince otomatik yükle</option></select>
+  </div>
+
+  <!-- ZAMANLAMA -->
+  <div id="schedSection">
+    <div class="grid2" style="margin-top:16px">
+      <div class="panel">
+        <div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></div>
+        <div><h2>Günlük plan</h2><p>Otomatik üretim sıklığı — üretim ayarlanan saatlerde gerçekleşir.</p></div></div>
+        <div class="cardlabel">Günlük video sayısı</div>
+        <select class="fselect" id="schedCount"><option value="1" selected>1 video</option><option value="2">2 video</option><option value="3">3 video</option></select>
+        <div class="cardlabel">Günler</div>
+        <select class="fselect" id="schedDays"><option value="daily" selected>Her gün</option><option value="weekdays">Hafta içi</option><option value="weekend">Hafta sonu</option></select>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 1.8"/></svg></div>
+        <div><h2>Yayın saatleri</h2><p>SS:DD formatında — her saatte sıradaki bölüm üretilir.</p></div></div>
+        <div class="slot-grid" id="slotGrid"></div>
+        <p class="sub" style="margin-top:10px;font-size:12px">Slot sayısı günlük video sayısına göre otomatik ayarlanır.</p>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center">
+      <button class="btn-primary" id="schedSaveBtn">Kaydet</button>
+      <span class="saved-flash" id="schedStatus">✓ Kaydedildi</span>
+    </div>
   </div>
 </section>
 
@@ -780,7 +780,7 @@ a{color:var(--accent)}
   <button data-page="studioPage" class="active" onclick="showPage('studioPage',this)"><span class="ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11L12 3.5 20.5 11"/><path d="M5.5 9.8V20.5h13V9.8"/><path d="M9.8 20.5v-6h4.4v6"/></svg></span><span>Stüdyo</span></button>
   <button data-page="contentPage" onclick="showPage('contentPage',this)"><span class="ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.8h9M17.5 7.8H20M4 16.2h3.5M12 16.2h8"/><circle cx="15" cy="7.8" r="2.1"/><circle cx="9.8" cy="16.2" r="2.1"/></svg></span><span>İçerik ve ses</span></button>
   <button data-page="seriesPage" onclick="showPage('seriesPage',this)"><span class="ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20V4H6.5A2.5 2.5 0 004 6.5z"/><path d="M9 8h7M9 11.5h5"/></svg></span><span>Hikâyelerim</span></button>
-  <button data-page="schedulePage" onclick="showPage('schedulePage',this)"><span class="ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 1.8"/></svg></span><span>Zamanlama</span></button>
+
   <button data-page="youtubePage" onclick="showPage('youtubePage',this)"><span class="ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="6" width="18.4" height="12" rx="3.2"/><path d="M10.3 9.3l4.8 2.7-4.8 2.7z" fill="currentColor" stroke="none"/></svg></span><span>YouTube</span></button>
   <button data-page="historyPage" onclick="showPage('historyPage',this)"><span class="ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 108.5-8.5 9.3 9.3 0 00-6.4 2.7L3.5 8.3"/><path d="M3.5 3.5v4.8h4.8"/><path d="M12 8v4.3l3 1.7"/></svg></span><span>Geçmiş</span></button>
   <button class="nav-bottom" data-page="aboutPage" onclick="showPage('aboutPage',this)"><span class="ic"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.3"/></svg></span><span>Hakkında</span></button>

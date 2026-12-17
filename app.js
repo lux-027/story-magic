@@ -812,8 +812,8 @@ function setSchedDirty(dirty) {
   b.style.opacity = dirty ? "1" : ".45";
 }
 // herhangi bir zamanlama kontrolü değişince Kaydet aktifleşir
-document.getElementById("schedulePage")?.addEventListener("input", () => setSchedDirty(true));
-document.getElementById("schedulePage")?.addEventListener("change", () => setSchedDirty(true));
+document.getElementById("schedSection")?.addEventListener("input", () => setSchedDirty(true));
+document.getElementById("schedSection")?.addEventListener("change", () => setSchedDirty(true));
 
 $("schedSaveBtn")?.addEventListener("click", async () => {
   const times = readSlotInputs();
