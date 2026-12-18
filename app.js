@@ -217,6 +217,7 @@ window.showPage = id => {
   $(id).classList.add("active");
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x.dataset.page === id));
   if (id === "historyPage") renderHistory(historyData);
+  if (id === "youtubePage") loadStorage();
   if (id === "seriesPage") {
     if ($("seriesDetail")) $("seriesDetail").style.display = "none";
     if ($("seriesGrid")) $("seriesGrid").style.display = "";
@@ -1224,7 +1225,56 @@ async function resumeActiveJob() {
   }
 }
 
+// ---------- Depolama yönetimi ----------
+function fmtBytes(b) {
+  if (b == null) return "—";
+  if (b >= 1073741824) return (b / 1073741824).toFixed(1) + " GB";
+  if (b >= 1048576) return (b / 1048576).toFixed(0) + " MB";
+  return (b / 1024).toFixed(0) + " KB";
+}
+async function loadStorage() {
+  try {
+    const s = await api("/api/storage");
+    $("stFree").textContent = fmtBytes(s.diskFree);
+    $("stData").textContent = fmtBytes(s.dataUsed);
+    $("stModels").textContent = fmtBytes(s.modelsUsed);
+    $("stTemp").textContent = fmtBytes(s.tempBytes);
+    $("stPub").textContent = `${fmtBytes(s.publishedLocalBytes)} (${s.publishedLocalCount})`;
+    $("stNotices").textContent = s.pendingNotices;
+  } catch {}
+}
+$("stCleanBtn")?.addEventListener("click", async () => {
+  try {
+    const r = await api("/api/storage/clean", "POST");
+    toast(r.count ? `Temizlendi: ${r.count} dosya, ${fmtBytes(r.freed)} boşaltıldı.` : "Temizlenecek dosya yok — her şey düzenli.");
+    loadStorage();
+  } catch (e) { toast(e.message || "Temizlik hatası", "err"); }
+});
+
+// Yayın sonrası temizlik bildirimleri (kalıcı — uygulama kapalıyken de durur)
+async function checkNotices() {
+  let list;
+  try { list = await api("/api/notifications"); } catch { return; }
+  for (const n of list || []) {
+    const days = Math.floor((Date.now() - Date.parse(n.publishedAt)) / 86400000) || n.days;
+    const ok = await confirmDialog(
+      `"${n.title}" videosunun yayınlanmasının üzerinden ${days} gün geçti.\n` +
+      `Projeye ait kalan ${n.fileCount} dosyayı (${fmtBytes(n.bytes)}) temizleyerek depolama alanı kazanalım mı?\n` +
+      `Yayın tarihi: ${new Date(n.publishedAt).toLocaleDateString("tr-TR")} — YouTube'daki video etkilenmez.`,
+      "Evet, kalan dosyaları sil");
+    try {
+      if (ok) {
+        const r = await api("/api/notifications/confirm", "POST", { id: n.id });
+        toast(`Temizlendi: ${r.count} dosya, ${fmtBytes(r.freed)} kazanıldı.`);
+      } else {
+        await api("/api/notifications/dismiss", "POST", { id: n.id });
+      }
+    } catch (e) { toast(e.message || "Temizlik hatası", "err"); }
+  }
+}
+
 loadState();
 loadSched();
 resumeActiveJob();
 setInterval(loadSched, 60000);
+checkNotices();

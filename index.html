@@ -725,6 +725,26 @@ a{color:var(--accent)}
     <select class="fselect" id="setAutoUpload"><option value="no" selected>Kapalı — videoları Geçmiş'ten elle yükle</option><option value="yes">Açık — üretim bitince otomatik yükle</option></select>
   </div>
 
+  <!-- DEPOLAMA -->
+  <div class="panel" style="margin-top:16px">
+    <div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v6.2c0 1.5 3.6 2.8 8 2.8s8-1.3 8-2.8V5.5"/><path d="M4 11.7v6.2c0 1.5 3.6 2.8 8 2.8s8-1.3 8-2.8v-6.2"/></svg></div>
+    <div><h2>Depolama</h2><p>Yayınlanan videoların yerel kopyası 7. günde otomatik silinir; 10. günde kalan dosyalar için onay istenir.</p></div></div>
+    <div class="kpi-grid">
+      <div class="kpi"><span>Boş disk</span><b id="stFree">—</b></div>
+      <div class="kpi"><span>Uygulama verisi</span><b id="stData">—</b></div>
+      <div class="kpi"><span>AI modelleri</span><b id="stModels">—</b></div>
+    </div>
+    <div class="kpi-grid" style="margin-bottom:8px">
+      <div class="kpi"><span>Geçici dosyalar</span><b id="stTemp">—</b></div>
+      <div class="kpi"><span>Yayınlı yerel kopya</span><b id="stPub">—</b></div>
+      <div class="kpi"><span>Bildirim bekleyen</span><b id="stNotices">—</b></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <button class="btn-primary" id="stCleanBtn">Güvenli temizlik</button>
+      <span class="sub" style="font-size:12px">Yalnızca sahne ara dosyalarını ve kalıntıları siler — videolara, modellere ve yayınlanmamış işlere dokunmaz.</span>
+    </div>
+  </div>
+
   <!-- ZAMANLAMA -->
   <div id="schedSection">
     <div class="grid2" style="margin-top:16px">

@@ -1,0 +1,22 @@
+[2026-12-18T19:28:39.794Z] optimize atlandı Kömür Duruşması - Bölüm 1.mp4: ffmpeg: 64 @ 0000027053898300] Weighted P-Frames: Y:0.0% UV:0.0%
+[libx264 @ 0000027053898300] ref P L0: 74.8%  6.3% 13.6%  5.3%
+[libx264 @ 0000027053898300] ref B L0: 88.3%  9.6%  2.1%
+[libx264 @ 0000027053898300] ref B L1: 98.4%  1.6%
+[libx264 @ 0000027053898300] kb/s:2286.94
+[aac @ 0000027053da9780] Qavg: 9577.512
+[aac @ 0000027053da9780] 3 frames left in the queue on closing
+Conversion failed!
+
+[2026-12-18T19:28:39.800Z] ara dosyalar: c74c2a2fa2f338e2-ep1 → 19 dosya, 173.6 MB
+[2026-12-18T19:30:33.072Z] 7. gün: "TEST" yerel MP4 silindi (1.0 MB) — YouTube kopyası korunuyor
+[2026-12-18T19:30:33.077Z] 10. gün: "TEST" için temizlik bildirimi oluşturuldu (0.0 MB, 3 dosya)
+[2026-12-18T19:30:39.207Z] onaylandı: "TEST" → 3 dosya, 0.0 MB temizlendi
+[2026-12-18T19:30:45.309Z] 7. gün: "TEST" yerel MP4 silindi (1.0 MB) — YouTube kopyası korunuyor
+[2026-12-18T19:30:45.311Z] 10. gün: "TEST" için temizlik bildirimi oluşturuldu (0.0 MB, 1 dosya)
+[2026-12-18T19:30:45.314Z] reddedildi: "TEST" korunuyor
+[2026-12-18T19:31:24.594Z] ara dosyalar: 0841c225ffcfbf81-ep1 → 37 dosya, 44.9 MB
+[2026-12-18T19:31:24.607Z] ara dosyalar: 4010d3bc75cd243c-ep1 → 28 dosya, 79.7 MB
+[2026-12-18T19:31:24.622Z] ara dosyalar: 4010d3bc75cd243c-ep2 → 28 dosya, 157.4 MB
+[2026-12-18T19:31:24.632Z] ara dosyalar: a249a27b050b888b-ep1 → 28 dosya, 228.9 MB
+[2026-12-18T19:31:24.633Z] manuel temizlik: 121 dosya, 510.9 MB
+[2026-12-18T19:31:42.266Z] manuel temizlik: 0 dosya, 0.0 MB

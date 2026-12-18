@@ -152,6 +152,11 @@ async function produceEpisode({ keys, series, episode, settings, job }) {
     fs.copyFileSync(joined, finalPath);
   }
 
+  log("Video optimize ediliyor", 94);
+  const storage = require("./storage");
+  await storage.optimizeVideo(finalPath); // başarısızsa orijinali korur
+  storage.cleanIntermediates(dir);        // sahne ara dosyaları (episode.json kalır)
+
   log("Bölüm hazır", 100);
   return {
     file: finalPath, fileName: finalName, duration: offset,

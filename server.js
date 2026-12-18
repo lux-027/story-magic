@@ -9,6 +9,7 @@ const { produceEpisode, OUT_ROOT } = require("./src/pipeline");
 const { findCoverPhoto, download } = require("./src/stock");
 const { stampCoverTitle, run: stampRun } = require("./src/videofx");
 const aivid = require("./src/aivid");
+const storage = require("./src/storage");
 
 const PORT = process.env.PORT || 5173;
 const ROOT = __dirname;
@@ -95,10 +96,10 @@ async function maybeAutoUpload(result, settings, item) {
       file: result.file, title: result.title, description: result.description, tags: result.tags,
       privacy: settings.privacy || "private", madeForKids: settings.madeForKids === true,
     });
-    item.uploaded = true; item.youtubeId = id;
+    item.uploaded = true; item.youtubeId = id; item.uploadedAt = new Date().toISOString();
     const hist = readJson(HISTORY_FILE, []);
     const h = hist.find(x => x.fileName === item.fileName);
-    if (h) { h.uploaded = true; h.youtubeId = id; writeJson(HISTORY_FILE, hist); }
+    if (h) { h.uploaded = true; h.youtubeId = id; h.uploadedAt = item.uploadedAt; writeJson(HISTORY_FILE, hist); }
   } catch (e) { logErr("autoUpload", e); }
 }
 
@@ -645,7 +646,7 @@ async function api(req, res, url) {
         episode.producedAt = new Date().toISOString();
         saveSeries(s);
         const hist = readJson(HISTORY_FILE, []);
-        hist.unshift({ ...result, series: s.name, episode: epNum, date: new Date().toISOString(), uploaded: false, durationMs: Date.now() - j.startedAt });
+        hist.unshift({ ...result, series: s.name, seriesId: s.id, episode: epNum, date: new Date().toISOString(), uploaded: false, durationMs: Date.now() - j.startedAt });
         writeJson(HISTORY_FILE, hist.slice(0, 60));
         await maybeAutoUpload(result, settings, hist[0]);
         j.result = result; finishJob(j);
@@ -679,13 +680,34 @@ async function api(req, res, url) {
           description: item.description, tags: item.tags,
           privacy: readJson(SETTINGS_FILE, {}).privacy || b.privacy || "private", madeForKids: readJson(SETTINGS_FILE, {}).madeForKids === true,
         });
-        item.uploaded = true; item.youtubeId = id;
+        item.uploaded = true; item.youtubeId = id; item.uploadedAt = new Date().toISOString();
         writeJson(HISTORY_FILE, hist);
         j.progress("Yüklendi", 100);
         j.result = { youtubeId: id, url: "https://youtube.com/shorts/" + id }; finishJob(j);
       } catch (e) { j.error = e.message; finishJob(j); }
     })();
     return send(res, 200, { jobId: j.id });
+  }
+
+  // ---- Depolama yönetimi ----
+  if (p === "/api/storage" && req.method === "GET") {
+    try { storage.sweep(); } catch (e) { logErr("sweep", e); }
+    return send(res, 200, storage.storageStats());
+  }
+  if (p === "/api/storage/clean" && req.method === "POST") {
+    const r = storage.manualClean();
+    return send(res, 200, r);
+  }
+  if (p === "/api/notifications" && req.method === "GET") {
+    return send(res, 200, storage.pendingNotices());
+  }
+  if (p === "/api/notifications/confirm" && req.method === "POST") {
+    const b = await body(req);
+    return send(res, 200, storage.confirmCleanup(b.id));
+  }
+  if (p === "/api/notifications/dismiss" && req.method === "POST") {
+    const b = await body(req);
+    return send(res, 200, storage.dismissNotice(b.id));
   }
 
   if (p.startsWith("/api/jobs/") && req.method === "GET") {
@@ -728,7 +750,7 @@ async function runSingleJob(j, k, opts = {}) {
     const result = await produceEpisode({ keys: k, series, episode: series.episodes[0], settings, job: j });
     if (!videoOk(result)) throw new Error("Üretilen video bozuk çıktı — tekrar dene.");
     const hist = readJson(HISTORY_FILE, []);
-    hist.unshift({ ...result, series: "Tekli video", episode: 0, date: new Date().toISOString(), uploaded: false, durationMs: Date.now() - j.startedAt });
+    hist.unshift({ ...result, series: "Tekli video", seriesId: series.id, episode: 0, date: new Date().toISOString(), uploaded: false, durationMs: Date.now() - j.startedAt });
     writeJson(HISTORY_FILE, hist.slice(0, 60));
     await maybeAutoUpload(result, settings, hist[0]);
     j.result = result;
@@ -769,7 +791,7 @@ setInterval(async () => {
     ep.producedAt = new Date().toISOString();
     saveSeries(s);
     const hist = readJson(HISTORY_FILE, []);
-    hist.unshift({ ...result, series: s.name, episode: ep.number, date: new Date().toISOString(), uploaded: false, durationMs: Date.now() - j.startedAt });
+    hist.unshift({ ...result, series: s.name, seriesId: s.id, episode: ep.number, date: new Date().toISOString(), uploaded: false, durationMs: Date.now() - j.startedAt });
     writeJson(HISTORY_FILE, hist.slice(0, 60));
     await maybeAutoUpload(result, sSettings, hist[0]);
     j.result = result;
@@ -827,6 +849,9 @@ async function handler(req, res) {
 if (require.main === module) {
   const server = http.createServer((req, res) => { handler(req, res).catch(e => { try { send(res, 500, { error: e.message }); } catch {} }); });
   server.listen(PORT, () => console.log(`MagicStory: http://localhost:${PORT}`));
+  // Yayın sonrası depolama süpürmesi: açılışta + 6 saatte bir
+  try { storage.sweep(); } catch (e) { logErr("sweep", e); }
+  setInterval(() => { try { storage.sweep(); } catch (e) { logErr("sweep", e); } }, 6 * 3600 * 1000);
   // Kapağı olmayan serilere arka planda kapak fotoğrafı çek
   setTimeout(async () => {
     try {
