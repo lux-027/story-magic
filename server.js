@@ -571,18 +571,6 @@ async function api(req, res, url) {
     return send(res, 200, { ok: true });
   }
 
-  if (p === "/api/series/cover" && req.method === "POST") {
-    const b = await body(req);
-    const list = readJson(SERIES_FILE, []);
-    const s = list.find(x => x.id === b.seriesId);
-    if (!s) return send(res, 404, { error: "Seri bulunamadı" });
-    const k = keys();
-    const ok = await saveSeriesCover(s, k, Date.now()).catch(() => false);
-    if (!ok) return send(res, 400, { error: "Kapak fotoğrafı bulunamadı — Pixabay/Pexels anahtarı gerekli." });
-    writeJson(SERIES_FILE, list);
-    return send(res, 200, { cover: s.cover });
-  }
-
   // Bölüm detayı — modal için: meta + üretilmişse tam hikâye metni
   if (p === "/api/episode/detail" && req.method === "GET") {
     const s = readJson(SERIES_FILE, []).find(x => x.id === url.searchParams.get("seriesId"));
@@ -606,31 +594,8 @@ async function api(req, res, url) {
     });
   }
 
-  // Bölüm görsellerini AI ile üret — tek bölüm (yeniden), tümü veya eksikler
-  if (p === "/api/series/episode-images" && req.method === "POST") {
-    const b = await body(req);
-    const list = readJson(SERIES_FILE, []);
-    const s = list.find(x => x.id === b.seriesId);
-    if (!s) return send(res, 404, { error: "Seri bulunamadı" });
-    const k = keys();
-    const j = makeJob({ kind: "images", title: `${s.name} — bölüm görselleri`, series: s.name });
-    (async () => {
-      try {
-        j.progress("Sahne tanımları hazırlanıyor", 4);
-        const r = await saveEpisodeImages(s, k, {
-          number: b.number ?? null,
-          force: !!(b.number || b.all),
-          progress: (stage, i, n) => j.progress(stage, 4 + Math.round(94 * i / Math.max(1, n))),
-        });
-        saveSeries(s);
-        if (!r.done && r.failed.length) throw new Error("Görsel üretilemedi: " + r.failed.map(n => `Bölüm ${n}`).join(", "));
-        j.progress("Görseller hazır", 100);
-        j.result = { done: r.done, failed: r.failed };
-        finishJob(j);
-      } catch (e) { j.error = e.message; finishJob(j); }
-    })();
-    return send(res, 200, { jobId: j.id });
-  }
+  // Bölüm/kapak görselleri yalnızca hikâye üretim akışında otomatik üretilir —
+  // yeniden üretme arayüzü ve endpoint'leri kaldırıldı (kayıt/dosyalara dokunulmaz).
 
   if (p === "/api/series/approve" && req.method === "POST") {
     const b = await body(req);

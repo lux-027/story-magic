@@ -258,9 +258,6 @@ body.mode-series .single-only{display:none}
 .srow.flat{border-color:transparent;background:transparent;padding:10px 12px}
 .srow.flat:hover{background:var(--card)}
 .srow-thumb{position:relative;flex-shrink:0}
-.ep-img-btn{position:absolute;right:3px;bottom:3px;width:22px;height:22px;border-radius:7px;border:1px solid rgba(255,255,255,.25);background:rgba(10,10,14,.72);color:#dfe7f5;font-size:12px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
-.ep-img-btn:hover{background:rgba(76,194,255,.3)}
-.ep-img-btn:disabled{opacity:.5;cursor:wait}
 /* ---- Bölüm detay modalı ---- */
 .ep-modal{max-width:min(620px,100%);width:min(620px,100%);max-height:82vh;padding:0;display:flex;flex-direction:column;overflow:hidden;position:relative}
 .epm-imgwrap{width:100%;height:260px;flex-shrink:0;overflow:hidden;background:#17181c;position:relative}
@@ -675,7 +672,6 @@ a{color:var(--accent)}
         <span class="status" id="sdStatus">AKTİF</span>
         <h2 style="margin-top:8px" id="sdName">—</h2>
         <p id="sdMeta">—</p>
-        <button class="btn-secondary sd-cover-btn" id="sdCoverBtn" onclick="refreshCover()">Kapağı değiştir</button>
         <button class="btn-secondary sd-cover-btn" onclick="continueSeriesModal()">Devamını oluştur</button>
         <button class="btn-secondary sd-cover-btn sd-del" onclick="deleteSeries()">Hikâyeyi sil</button>
       </div>
@@ -688,8 +684,7 @@ a{color:var(--accent)}
     </div>
     <div class="panel">
       <div class="panel-head"><div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="M3 9l16.6-4.6.9 4.6"/><path d="M7.5 5l3 4.2M12.7 3.6l3 4.2"/></svg></div>
-      <div><h2>Bölümler</h2><p>Bölümleri burada kontrol edersin — üretim Stüdyo sayfasından yapılır.</p></div>
-      <button class="btn-secondary" id="sdImgAllBtn" style="margin-left:auto;font-size:12px;padding:8px 14px;flex-shrink:0">Tüm görselleri üret</button></div>
+      <div><h2>Bölümler</h2><p>Bölümleri burada kontrol edersin — üretim Stüdyo sayfasından yapılır.</p></div></div>
       <div id="sdEpisodes"></div>
     </div>
   </div>

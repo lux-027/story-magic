@@ -617,23 +617,6 @@ function epCover(s) {
   return covers[s.genre] || "mystery";
 }
 
-window.refreshCover = async () => {
-  const btn = $("sdCoverBtn");
-  if (btn) { btn.disabled = true; btn.textContent = "Kapak aranıyor…"; }
-  try {
-    const r = await api("/api/series/cover", "POST", { seriesId: openSeriesId });
-    const s = allSeries.find(x => x.id === openSeriesId);
-    if (s && r.cover) s.cover = r.cover;
-    renderDetail();
-    renderSeriesGrid();
-    renderStudioSeries();
-    toast("Kapak güncellendi.");
-  } catch (e) {
-    toast("Kapak alınamadı: " + e.message, "err");
-  }
-  if (btn) { btn.disabled = false; btn.textContent = "Kapağı değiştir"; }
-};
-
 window.continueSeriesModal = () => {
   if (openSeriesId) $("continueModal").classList.add("open");
 };
@@ -688,7 +671,6 @@ function renderEpisodesPage(s, page) {
       <div class="srow-thumb">
         <img class="srow-img" src="${e.image ? "/" + e.image : cover}" alt="" onerror="this.onerror=null;this.src='${cover}'">
         <span class="srow-eb">${e.number}</span>
-        <button class="ep-img-btn" title="Görseli AI ile yeniden üret" onclick="event.stopPropagation();regenEpImage('${s.id}',${e.number},this)">↻</button>
       </div>
       <div class="srow-info">
         <b>${e.title || "Bölüm " + e.number}</b>
@@ -742,36 +724,6 @@ function closeEpModal() { $("epModal")?.classList.remove("open"); epModalKey = n
 $("epModalX")?.addEventListener("click", closeEpModal);
 $("epModal")?.addEventListener("click", e => { if (e.target.id === "epModal") closeEpModal(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeEpModal(); });
-
-// Bölüm görseli üretimi — tek bölüm (yeniden) veya tüm/eksik bölümler.
-// AI görseli: Gemini image → FLUX yedeği; stok foto kullanılmaz.
-async function epImagesJob(seriesId, payload, btn, doneMsg) {
-  if (btn) btn.disabled = true;
-  prodShow("Bölüm görselleri üretiliyor");
-  try {
-    const { jobId } = await api("/api/series/episode-images", "POST", { seriesId, ...payload });
-    const r = await pollJob(jobId);
-    topProgress(100);
-    await refreshSeries();
-    const s = allSeries.find(x => x.id === seriesId);
-    if (s) { if (openSeriesId === s.id) renderDetail(); renderSeriesGrid(); renderPromo(); }
-    toast(r?.failed?.length
-      ? `${r.done} görsel üretildi — ${r.failed.length} bölüm başarısız (yeniden deneyebilirsin).`
-      : doneMsg);
-  } catch (e) {
-    if (!e.cancelled) toast("Görsel üretimi: " + e.message, "err");
-  }
-  prodHide();
-  if (btn) btn.disabled = false;
-}
-
-window.regenEpImage = (seriesId, number, btn) =>
-  epImagesJob(seriesId, { number }, btn, `Bölüm ${number} görseli yenilendi.`);
-
-$("sdImgAllBtn")?.addEventListener("click", () => {
-  if (!openSeriesId) return;
-  epImagesJob(openSeriesId, {}, $("sdImgAllBtn"), "Bölüm görselleri hazır.");
-});
 
 window.produceEp = async (seriesId, number, btn) => {
   if (btn) { btn.disabled = true; btn.textContent = "Üretiliyor…"; }
