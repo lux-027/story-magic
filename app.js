@@ -688,6 +688,7 @@ function renderEpisodesPage(s, page) {
       <div class="srow-thumb">
         <img class="srow-img" src="${e.image ? "/" + e.image : cover}" alt="" onerror="this.onerror=null;this.src='${cover}'">
         <span class="srow-eb">${e.number}</span>
+        <button class="ep-img-btn" title="Görseli AI ile yeniden üret" onclick="regenEpImage('${s.id}',${e.number},this)">↻</button>
       </div>
       <div class="srow-info">
         <b>${e.title || "Bölüm " + e.number}</b>
@@ -700,6 +701,36 @@ function renderEpisodesPage(s, page) {
     (pages > 1 ? `<div style="display:flex;gap:7px;justify-content:center;margin-top:16px">` +
       Array.from({ length: pages }, (_, i) => `<button onclick="epGoPage(${i})" style="min-width:34px;height:34px;border-radius:9px;border:1px solid ${i === page ? "var(--accent)" : "var(--line)"};background:${i === page ? "rgba(76,194,255,.15)" : "var(--input)"};color:${i === page ? "var(--accent)" : "var(--muted)"};font-size:13px;font-weight:650;cursor:pointer">${i + 1}</button>`).join("") + `</div>` : "");
 }
+
+// Bölüm görseli üretimi — tek bölüm (yeniden) veya tüm/eksik bölümler.
+// AI görseli: Gemini image → FLUX yedeği; stok foto kullanılmaz.
+async function epImagesJob(seriesId, payload, btn, doneMsg) {
+  if (btn) btn.disabled = true;
+  prodShow("Bölüm görselleri üretiliyor");
+  try {
+    const { jobId } = await api("/api/series/episode-images", "POST", { seriesId, ...payload });
+    const r = await pollJob(jobId);
+    topProgress(100);
+    await refreshSeries();
+    const s = allSeries.find(x => x.id === seriesId);
+    if (s) { if (openSeriesId === s.id) renderDetail(); renderSeriesGrid(); renderPromo(); }
+    toast(r?.failed?.length
+      ? `${r.done} görsel üretildi — ${r.failed.length} bölüm başarısız (yeniden deneyebilirsin).`
+      : doneMsg);
+  } catch (e) {
+    if (!e.cancelled) toast("Görsel üretimi: " + e.message, "err");
+  }
+  prodHide();
+  if (btn) btn.disabled = false;
+}
+
+window.regenEpImage = (seriesId, number, btn) =>
+  epImagesJob(seriesId, { number }, btn, `Bölüm ${number} görseli yenilendi.`);
+
+$("sdImgAllBtn")?.addEventListener("click", () => {
+  if (!openSeriesId) return;
+  epImagesJob(openSeriesId, {}, $("sdImgAllBtn"), "Bölüm görselleri hazır.");
+});
 
 window.produceEp = async (seriesId, number, btn) => {
   if (btn) { btn.disabled = true; btn.textContent = "Üretiliyor…"; }

@@ -4,10 +4,10 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const yt = require("./src/youtube");
-const { createWorldBible, createSingleScenes, generateCoverImage, generateCoverPollinations, generateJson, continueSeries } = require("./src/gemini");
+const { createWorldBible, createSingleScenes, generateCoverImage, generateCoverPollinations, generateJson, continueSeries, generateEpisodeArtPrompts, generateEpisodeImage, episodeImagePrompt, episodeImagePromptCompact } = require("./src/gemini");
 const { produceEpisode, OUT_ROOT } = require("./src/pipeline");
 const { findCoverPhoto, download } = require("./src/stock");
-const { stampCoverTitle } = require("./src/videofx");
+const { stampCoverTitle, run: stampRun } = require("./src/videofx");
 const aivid = require("./src/aivid");
 
 const PORT = process.env.PORT || 5173;
@@ -257,39 +257,80 @@ Return ONLY JSON: {"cover_prompt_en":""}`);
   return setCover(name);
 }
 
-// Her bölüme kendi sahnesine uygun küçük görsel — eksik arama terimlerini
-// tek Gemini çağrısıyla tamamlar, sonra deterministik stok foto çeker
-async function saveEpisodeImages(s, k) {
+// Her bölüme kendi anını gösteren AI film karesi — stok fotoğraf KULLANILMAZ.
+// Gemini image (karakter referanslı) → FLUX yedeği. Başarısız bölüm boş kalır,
+// stok görsele sessizce dönülmez; sonradan yeniden üretilebilir.
+const epImgRunning = new Set(); // aynı seri için iki eşzamanlı üretim dosyaları çakıştırmasın
+async function saveEpisodeImages(s, k, opts = {}) {
+  if (epImgRunning.has(s.id)) return { done: 0, failed: [], skipped: true };
+  epImgRunning.add(s.id);
+  try { return await _saveEpisodeImages(s, k, opts); }
+  finally { epImgRunning.delete(s.id); }
+}
+async function _saveEpisodeImages(s, k, opts = {}) {
   const covDir = path.join(ROOT, "assets", "covers");
   fs.mkdirSync(covDir, { recursive: true });
-  const need = s.episodes.filter(e => !e.image || !fs.existsSync(path.join(ROOT, e.image)));
-  if (!need.length) return false;
-  const noQuery = need.filter(e => !e.image_query_en);
-  if (noQuery.length && k.gemini) {
+  const only = opts.number ?? null;
+  const need = s.episodes.filter(e =>
+    (only == null || e.number === only) &&
+    (opts.force || !e.image || !fs.existsSync(path.join(ROOT, e.image))));
+  if (!need.length) return { done: 0, failed: [] };
+  // 1) Eksik sahne tanımlarını tek Gemini çağrısında üret
+  const noPrompt = need.filter(e => !e.image_prompt_en);
+  if (noPrompt.length && k.gemini) {
     try {
-      const r = await generateJson(k.gemini, `For each episode give a 3-5 word ENGLISH stock-photo search phrase matching its key visual.
-${noQuery.map(e => `${e.number}. ${e.title}: ${e.synopsis}`).join("\n")}
-Return ONLY JSON: {"queries":[{"number":${noQuery[0].number},"image_query_en":""}]}`);
-      for (const q of r?.queries || []) {
+      const r = await generateEpisodeArtPrompts(k.gemini, s, noPrompt);
+      for (const q of r?.prompts || []) {
         const e = s.episodes.find(x => x.number === q.number);
-        if (e && q.image_query_en) e.image_query_en = q.image_query_en;
+        if (e && q.image_prompt_en) e.image_prompt_en = q.image_prompt_en;
       }
-    } catch {}
+    } catch (e) { logErr("epPrompts", e); }
   }
-  for (const e of need) {
-    const name = `ep-${s.id}-${e.number}.jpg`;
-    const file = path.join(covDir, name);
-    if (fs.existsSync(file)) { e.image = "assets/covers/" + name; continue; }
-    try {
-      const url = await findCoverPhoto({
-        pixabayKey: k.pixabay, pexelsKey: k.pexels,
-        variant: e.number,
-        queries: [e.image_query_en, GENRE_COVER_Q[s.genre] || null],
-      });
-      if (url) { await download(url, file); e.image = "assets/covers/" + name; }
-    } catch {}
+  // 2) Karakter referans portreleri — seri başına bir kez, görsel tutarlılık için
+  try { await aivid.ensureCharacterArt(k, s); } catch (e) { logErr("epCharArt", e); }
+  const refFile = (s.characters || []).map(c => c.image).find(f => f && fs.existsSync(f));
+  // 3) Bölüm başına AI görseli
+  let done = 0; const failed = [];
+  for (let i = 0; i < need.length; i++) {
+    const e = need[i];
+    opts.progress?.(`Bölüm ${e.number} görseli üretiliyor`, i, need.length);
+    const base = `ep-${s.id}-${e.number}`;
+    let ok = false, saved = null;
+    if (k.gemini) {
+      try {
+        const img = await generateEpisodeImage(k.gemini, s, e, refFile);
+        if (img?.buf?.length) {
+          saved = base + "-" + Date.now() + "." + img.ext;
+          fs.writeFileSync(path.join(covDir, saved), img.buf);
+          ok = true;
+        }
+      } catch (err) { logErr("epImgGemini", err); }
+    }
+    if (!ok) {
+      try {
+        saved = base + "-" + Date.now() + ".jpg";
+        const seed = (s.id.length * 7919 + e.number * 131 + Date.now()) % 99999;
+        const fluxFile = path.join(covDir, saved);
+        await aivid.fluxImage(episodeImagePromptCompact(s, e), fluxFile, seed, 832, 832);
+        // pollinations köşe damgasını temizle — alttan %7 kırp
+        try {
+          const tmp = fluxFile + ".tmp.jpg";
+          await stampRun(["-y", "-i", fluxFile, "-vf", "crop=iw:floor(ih*0.93/2)*2:0:0", "-q:v", "3", tmp]);
+          fs.renameSync(tmp, fluxFile);
+        } catch {}
+        ok = true;
+      } catch (err) { logErr("epImgFlux", err); }
+    }
+    if (ok) {
+      for (const f of fs.readdirSync(covDir)) {
+        if (f.startsWith(base) && f !== saved) try { fs.unlinkSync(path.join(covDir, f)); } catch {}
+      }
+      e.image = "assets/covers/" + saved;
+      done++;
+      saveSeries(s); // her görsel biter bitmez kalıcı olsun — sayfada sırayla belirir
+    } else failed.push(e.number);
   }
-  return true;
+  return { done, failed };
 }
 
 async function api(req, res, url) {
@@ -540,6 +581,32 @@ async function api(req, res, url) {
     if (!ok) return send(res, 400, { error: "Kapak fotoğrafı bulunamadı — Pixabay/Pexels anahtarı gerekli." });
     writeJson(SERIES_FILE, list);
     return send(res, 200, { cover: s.cover });
+  }
+
+  // Bölüm görsellerini AI ile üret — tek bölüm (yeniden), tümü veya eksikler
+  if (p === "/api/series/episode-images" && req.method === "POST") {
+    const b = await body(req);
+    const list = readJson(SERIES_FILE, []);
+    const s = list.find(x => x.id === b.seriesId);
+    if (!s) return send(res, 404, { error: "Seri bulunamadı" });
+    const k = keys();
+    const j = makeJob({ kind: "images", title: `${s.name} — bölüm görselleri`, series: s.name });
+    (async () => {
+      try {
+        j.progress("Sahne tanımları hazırlanıyor", 4);
+        const r = await saveEpisodeImages(s, k, {
+          number: b.number ?? null,
+          force: !!(b.number || b.all),
+          progress: (stage, i, n) => j.progress(stage, 4 + Math.round(94 * i / Math.max(1, n))),
+        });
+        saveSeries(s);
+        if (!r.done && r.failed.length) throw new Error("Görsel üretilemedi: " + r.failed.map(n => `Bölüm ${n}`).join(", "));
+        j.progress("Görseller hazır", 100);
+        j.result = { done: r.done, failed: r.failed };
+        finishJob(j);
+      } catch (e) { j.error = e.message; finishJob(j); }
+    })();
+    return send(res, 200, { jobId: j.id });
   }
 
   if (p === "/api/series/approve" && req.method === "POST") {

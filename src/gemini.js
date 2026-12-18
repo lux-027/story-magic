@@ -357,6 +357,91 @@ async function generateCoverPollinations(series, seed) {
   return { buf, ext: "jpg" };
 }
 
+// ---- Bölüm görselleri: her bölüme özel AI film karesi (stok foto YOK) ----
+
+// Bölümün görsel promptunu kurar — karakter + eylem + mekân + duygu hepsi gömülü.
+function episodeImagePrompt(series, episode) {
+  const chars = (series.characters || []).map(c => `${c.name}: ${c.appearance_en}`).join("; ");
+  return `Cinematic film still from a ${series.genre} story — one key moment, movie quality.
+Story: "${series.name}" — ${series.concept || ""}
+Episode ${episode.number}: ${episode.title} — ${episode.synopsis || episode.summary || ""}
+Depict exactly this moment: ${episode.image_prompt_en || episode.synopsis || episode.title}
+${chars ? `Characters in frame (exact appearances, never change face, hair or outfit): ${chars}` : "The protagonist is clearly in frame."}
+World and atmosphere: ${series.world_card_en || ""}
+Visual style: ${series.visual_style_en || "cinematic, moody, film grain"}
+A real person is clearly visible in frame, mid-action — facial expression and body language tell the story, NOT an empty location.
+Dramatic cinematic lighting, professional camera composition, depth, photorealistic detail.
+NO text, no letters, no title, no logos, no watermark.`;
+}
+
+// Eksik bölümler için tek seferde sahne tanımı üretir → e.image_prompt_en
+async function generateEpisodeArtPrompts(key, series, episodes) {
+  const charCards = (series.characters || []).map(c => `- ${c.name} (${c.role}): ${c.appearance_en}`).join("\n");
+  return generateJson(key, `You are the stills photographer of a ${series.genre} series.
+For each episode below describe ONE vivid cinematic film-still moment (max 45 English words) capturing its most important event.
+Rules: name WHO is in frame, WHAT they are doing mid-action, WHERE, and their facial expression/emotion.
+A person MUST be in frame — never an empty location or object-only shot. No text visible in the scene.
+Characters (fixed appearances):
+${charCards || "- (no named characters)"}
+World: ${series.world_card_en || ""}
+Episodes:
+${episodes.map(e => `${e.number}. ${e.title}: ${e.synopsis || e.summary || ""}`).join("\n")}
+Return ONLY JSON: {"prompts":[{"number":${episodes[0].number},"image_prompt_en":""}]}`);
+}
+
+// FLUX (pollinations) için kısa sürüm — GET isteği URL'e sığmalı, yoksa CDN 404 verir.
+function episodeImagePromptCompact(series, episode) {
+  const char = (series.characters || [])[0];
+  const parts = [
+    `Cinematic film still, ${series.genre} story.`,
+    (episode.image_prompt_en || episode.synopsis || episode.title || "").slice(0, 300),
+    char ? `Character: ${String(char.appearance_en || "").slice(0, 220)}` : "The protagonist is clearly in frame.",
+    String(series.visual_style_en || "cinematic, moody").slice(0, 140),
+    "dramatic lighting, photorealistic, film composition. No text, no watermark.",
+  ];
+  return parts.filter(Boolean).join(" ");
+}
+
+// Gemini görsel modeliyle bölüm karesi üretir; karakter referans portresi verilirse
+// yüz/saç/kıyafet tutarlılığı için modele ekler. Başarısızsa hata fırlatır (aranan taraf FLUX'a düşer).
+async function generateEpisodeImage(key, series, episode, refFile) {
+  const prompt = episodeImagePrompt(series, episode) +
+    (refFile ? "\nThe attached reference portrait is the main character — keep the SAME face, hair, outfit and overall look." : "");
+  const parts = [{ text: prompt }];
+  if (refFile) {
+    try {
+      parts.push({ inline_data: { mime_type: "image/jpeg", data: fs.readFileSync(refFile).toString("base64") } });
+    } catch {}
+  }
+  const models = ["gemini-2.5-flash-image"];
+  let lastErr;
+  for (const model of models) {
+    for (const cfg of [
+      { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "1:1" } },
+      { responseModalities: ["IMAGE"] },
+    ]) {
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST",
+          headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: cfg }),
+          signal: AbortSignal.timeout(90000),
+        });
+        if (!res.ok) { lastErr = model + ": " + res.status; continue; }
+        const data = await res.json();
+        for (const part of data.candidates?.[0]?.content?.parts || []) {
+          if (part.inlineData?.data) {
+            const mime = part.inlineData.mimeType || "image/png";
+            return { buf: Buffer.from(part.inlineData.data, "base64"), ext: mime.includes("jpeg") || mime.includes("jpg") ? "jpg" : "png" };
+          }
+        }
+        lastErr = model + ": görsel yok";
+      } catch (e) { lastErr = model + ": " + e.message; }
+    }
+  }
+  throw new Error("bölüm görseli üretilemedi: " + lastErr);
+}
+
 // Sahne karesi kalite kontrolü — görselde karakter ve eylem var mı?
 // Boş ortam / figürsüz kare üretilirse false döner, pipeline yeniden üretir.
 async function checkFrame(key, file, expect) {
@@ -388,4 +473,4 @@ An empty room, landscape or object shot is NOT ok even if beautiful.`;
   return { ok: true, reason: "qc atlandı" }; // kontrol yapılamazsa üretimi durdurma
 }
 
-module.exports = { generateJson, createWorldBible, createEpisodeScenes, createSingleScenes, generateCoverImage, generateCoverPollinations, continueSeries, checkFrame };
+module.exports = { generateJson, createWorldBible, createEpisodeScenes, createSingleScenes, generateCoverImage, generateCoverPollinations, continueSeries, checkFrame, episodeImagePrompt, episodeImagePromptCompact, generateEpisodeArtPrompts, generateEpisodeImage };
