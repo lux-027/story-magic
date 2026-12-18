@@ -80,8 +80,13 @@ async function checkedKeyframe(keys, series, scene, file, seed, cancelled) {
     const expect = `${scene.character_actions_and_expressions || ""}. Characters: ${(series.characters || []).map(c => c.name + " (" + c.appearance_en + ")").join(", ") || "the story protagonist"}`;
     const qc = await gem.checkFrame(keys.gemini, file, expect);
     if (qc.ok) { if (i) logStage(`sahne karesi düzeltildi (deneme ${i + 1})`); return; }
-    logStage(`sahne karesi reddedildi: ${qc.reason || "karakter/eylem yok"} — yeniden üretiliyor`);
-    fs.unlink(file, () => {});
+    if (i < 2) {
+      logStage(`sahne karesi reddedildi: ${qc.reason || "karakter/eylem yok"} — yeniden üretiliyor`);
+      fs.unlink(file, () => {});
+    } else {
+      // son denemede dosyayı koru — vasat kare, üretimi kıran girdisiz ffmpeg'den iyidir
+      logStage(`sahne karesi QC'den geçemedi (${qc.reason || "karakter/eylem yok"}) — yine de kullanılıyor`);
+    }
   }
 }
 

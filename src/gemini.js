@@ -1,6 +1,6 @@
 // Gemini JSON üretim yardımcıları + sinematik sahne promptları
 const fs = require("fs");
-const MODELS = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-flash-lite-latest"];
+const MODELS = ["gemini-3-flash-preview", "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash"];
 
 async function callJson(key, prompt, model) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
@@ -26,7 +26,7 @@ async function callJson(key, prompt, model) {
 
 async function generateJson(key, prompt) {
   const errors = [];
-  for (let round = 0; round < 2; round++) {
+  for (let round = 0; round < 3; round++) {
     for (const model of MODELS) {
       try { return await callJson(key, prompt, model); }
       catch (e) { errors.push(e.message); }
