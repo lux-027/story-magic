@@ -3,7 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { execFile } = require("child_process");
+const { execFile, spawn } = require("child_process");
 const fx = require("./videofx");
 const gem = require("./gemini");
 const { logStage, logErr } = require("./logger");
@@ -274,6 +274,103 @@ async function wangpBatch(tasks, workdir, cancelled, onLog) {
   return tasks;
 }
 
+// ---- 7) LTX-Video via ComfyUI — yerel, ücretsiz image2video ----
+// GTX 1660S 6GB'da doğrulandı: ltxv-2b-0.9.8-distilled-fp8, ~3-4dk/klip, gerçek hareket.
+const COMFY_DIR = process.env.COMFY_DIR || path.join(require("os").homedir(), "Desktop", "ComfyUI");
+const COMFY_PY = process.env.COMFY_PY || WANGP_PY; // aynı venv torch+cu126 içeriyor
+const COMFY_URL = process.env.COMFY_URL || "http://127.0.0.1:8188";
+const COMFY_PORT = process.env.COMFY_PORT || "8188";
+
+function ltxInstalled() {
+  return fs.existsSync(path.join(COMFY_DIR, "main.py"))
+    && fs.existsSync(path.join(COMFY_DIR, "models", "checkpoints", "ltxv-2b-0.9.8-distilled-fp8.safetensors"))
+    && fs.existsSync(path.join(COMFY_DIR, "models", "clip", "t5xxl_fp8_e4m3fn.safetensors"))
+    && fs.existsSync(COMFY_PY);
+}
+
+async function comfyUp() {
+  try { return (await fetch(COMFY_URL + "/system_stats")).ok; } catch { return false; }
+}
+
+// ComfyUI çalışmıyorsa bağımsız süreç olarak başlat, hazır olana kadar bekle
+async function ltxEnsureRunning(cancelled) {
+  if (await comfyUp()) return;
+  if (ltxStartPending) return ltxStartPending;
+  ltxStartPending = (async () => {
+    spawn(COMFY_PY, [path.join(COMFY_DIR, "main.py"), "--port", COMFY_PORT, "--lowvram"],
+      { cwd: COMFY_DIR, detached: true, stdio: "ignore" }).unref();
+    for (let i = 0; i < 60; i++) {
+      if (cancelled && cancelled()) throw new Error("İptal edildi");
+      if (await comfyUp()) return;
+      await new Promise(r => setTimeout(r, 3000));
+    }
+    throw new Error("ComfyUI 3 dakikada ayağa kalkmadı");
+  })().finally(() => { ltxStartPending = null; });
+  return ltxStartPending;
+}
+let ltxStartPending = null;
+
+function ltxWorkflow(imgName, prompt, seconds, prefix) {
+  const length = Math.min(121, Math.max(9, Math.round(seconds * 25 / 8) * 8 + 1)); // 8n+1 kare
+  return {
+    "1": { class_type: "CheckpointLoaderSimple", inputs: { ckpt_name: "ltxv-2b-0.9.8-distilled-fp8.safetensors" } },
+    "2": { class_type: "CLIPLoader", inputs: { clip_name: "t5xxl_fp8_e4m3fn.safetensors", type: "ltxv" } },
+    "3": { class_type: "CLIPTextEncode", inputs: { clip: ["2", 0], text: prompt } },
+    "4": { class_type: "CLIPTextEncode", inputs: { clip: ["2", 0], text: "worst quality, inconsistent motion, blurry, distorted, static shot, no movement, watermark, text" } },
+    "5": { class_type: "LTXVConditioning", inputs: { positive: ["3", 0], negative: ["4", 0], frame_rate: 25 } },
+    "6": { class_type: "LoadImage", inputs: { image: imgName } },
+    "7": { class_type: "LTXVImgToVideo", inputs: { positive: ["5", 0], negative: ["5", 1], vae: ["1", 2], image: ["6", 0], width: 512, height: 768, length, batch_size: 1, strength: 1.0 } },
+    "8": { class_type: "LTXVScheduler", inputs: { steps: 8, max_shift: 2.05, base_shift: 0.95, stretch: true, terminal: 0.1, latent: ["7", 2] } },
+    "9": { class_type: "KSamplerSelect", inputs: { sampler_name: "euler" } },
+    "10": { class_type: "SamplerCustom", inputs: { model: ["1", 0], positive: ["7", 0], negative: ["7", 1], cfg: 1.0, sampler: ["9", 0], sigmas: ["8", 0], latent_image: ["7", 2], add_noise: true, noise_seed: Math.floor(Math.random() * 1e15) } },
+    "11": { class_type: "VAEDecode", inputs: { samples: ["10", 0], vae: ["1", 2] } },
+    "12": { class_type: "CreateVideo", inputs: { images: ["11", 0], fps: 25 } },
+    "13": { class_type: "SaveVideo", inputs: { video: ["12", 0], filename_prefix: prefix, format: "mp4", codec: { codec: "h264" } } },
+  };
+}
+
+// Kare + motion prompt → gerçek hareketli klip (512x768 @25fps)
+async function ltxVideo(img, prompt, seconds, out, cancelled) {
+  await ltxEnsureRunning(cancelled);
+  const inputDir = path.join(COMFY_DIR, "input");
+  fs.mkdirSync(inputDir, { recursive: true });
+  const imgName = "ltx_in_" + Date.now().toString(36) + path.extname(img).toLowerCase();
+  fs.copyFileSync(img, path.join(inputDir, imgName));
+  const prefix = "ltx_scene_" + Date.now().toString(36);
+  const outDir = path.join(COMFY_DIR, "output");
+  const before = new Set(fs.existsSync(outDir) ? fs.readdirSync(outDir).filter(f => f.startsWith(prefix)) : []);
+
+  const res = await fetch(COMFY_URL + "/prompt", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt: ltxWorkflow(imgName, prompt, seconds, prefix) }),
+  });
+  if (!res.ok) throw new Error("comfyui prompt: HTTP " + res.status);
+  const { prompt_id } = await res.json();
+
+  const t0 = Date.now();
+  while (true) {
+    if (cancelled && cancelled()) {
+      try { await fetch(COMFY_URL + "/interrupt", { method: "POST" }); } catch {}
+      throw new Error("İptal edildi");
+    }
+    await new Promise(r => setTimeout(r, 5000));
+    const h = await (await fetch(`${COMFY_URL}/history/${prompt_id}`)).json();
+    const rec = h[prompt_id];
+    if (rec) {
+      const st = rec.status || {};
+      if (st.status_str === "error") throw new Error("comfyui: " + JSON.stringify(st).slice(0, 200));
+      if (st.completed) break;
+    }
+    if (Date.now() - t0 > 20 * 60 * 1000) throw new Error("comfyui zaman aşımı");
+  }
+  const produced = fs.readdirSync(outDir).filter(f => f.startsWith(prefix) && f.endsWith(".mp4") && !before.has(f));
+  if (!produced.length) throw new Error("comfyui çıktı üretmedi");
+  const newest = produced.map(f => path.join(outDir, f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+  fs.copyFileSync(newest, out);
+  try { fs.unlinkSync(path.join(inputDir, imgName)); } catch {}
+  return out;
+}
+
 // Toplu üretim öncesi sahne hazırlığı: QC'li kare + hareket promptu
 async function prepKeyframe(keys, series, scene, index, dir, cancelled) {
   const keyImg = path.join(dir, `key${index + 1}.jpg`);
@@ -296,7 +393,8 @@ async function sceneVideo({ keys, series, scene, index, dir, seconds, mode, canc
     throw new Error("Yerel Wan2GP kapalı — bu donanımda (GTX 1660S) siyah video ürettiği için WANGP_ENABLE=1 ile açılana kadar devre dışı.");
 
   const avail = [];
-  if (wangpInstalled()) avail.push("wangp"); // yerel + ücretsiz — ilk tercih
+  if (ltxInstalled()) avail.push("ltx"); // yerel + ücretsiz, GTX 1660S'te doğrulandı — ilk tercih
+  if (wangpInstalled()) avail.push("wangp");
   if (keys.kling_access && keys.kling_secret) avail.push("kling");
   if (keys.runway) avail.push("runway");
   if (keys.gemini) avail.push("veo"); // billing açıksa çalışır, yoksa submit'te elenir
@@ -314,6 +412,14 @@ async function sceneVideo({ keys, series, scene, index, dir, seconds, mode, canc
       if (prov === "kenburns") {
         await kenBurns(keyImg, out, seconds, index);
         return { file: out, provider: "kenburns", cost: 0 };
+      }
+      if (prov === "ltx") {
+        const raw = out + ".raw.mp4";
+        await ltxVideo(keyImg, motionPrompt, seconds, raw, cancelled);
+        await fx.normalizeClip(raw, out, seconds);
+        fs.unlink(raw, () => {});
+        logStage(`sahne ${index + 1}: ltx (yerel) video`);
+        return { file: out, provider: "ltx", cost: 0 };
       }
       if (prov === "wangp") {
         const raw = out + ".raw.mp4";
@@ -340,4 +446,4 @@ async function sceneVideo({ keys, series, scene, index, dir, seconds, mode, canc
   throw new Error("AI_VIDEO_ALL_FAILED");
 }
 
-module.exports = { ensureCharacterArt, sceneVideo, fluxImage, checkedKeyframe, wangpInstalled, wangpBatch, sceneKeyframe, prepKeyframe };
+module.exports = { ensureCharacterArt, sceneVideo, fluxImage, checkedKeyframe, wangpInstalled, wangpBatch, sceneKeyframe, prepKeyframe, ltxInstalled, ltxVideo, ltxEnsureRunning };

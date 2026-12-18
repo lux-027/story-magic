@@ -361,6 +361,7 @@ async function api(req, res, url) {
   if (p === "/api/aistatus" && req.method === "GET") {
     const k = keys();
     const providers = [];
+    try { if (require("./src/aivid").ltxInstalled()) providers.push("LTX-Video (yerel, ücretsiz)"); } catch {}
     try { if (require("./src/aivid").wangpInstalled()) providers.push("Wan2GP (yerel, ücretsiz)"); } catch {}
     if (k.kling_access && k.kling_secret) providers.push("Kling");
     if (k.runway) providers.push("Runway");
