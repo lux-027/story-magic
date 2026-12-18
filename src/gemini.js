@@ -183,6 +183,17 @@ ${nextLine}
 Rules:
 - Total narration MUST be at least ${words} words (about ${series.episodeSeconds} seconds of speech). Split into at least ${Math.max(6, Math.round(series.episodeSeconds/10))} scenes whose durations sum to ~${series.episodeSeconds} seconds.
 - Do NOT write abstract story summary. Every scene is physical direction.
+- NARRATION STYLE — this is a FILM, not a documentary. Absolutely banned:
+  encyclopedic facts, history lessons, location exposition, "yıllar önce..." backstory dumps,
+  neutral narrator explaining things. Required instead:
+  * The first spoken line is the hook — drop the viewer mid-event or mid-discovery.
+  * Narration is tense, cinematic voice-over: short sentences, present-tense urgency,
+    what the character SEES/HEARS/FEELS right now — never what the world is "known for".
+  * Include real character dialogue in quotes inside narration_or_dialogue
+    (e.g. Cemil fısıldadı: "Bu frekans... bu frekans dün gece yayında değildi.").
+  * Characters must DO things each scene: enter, notice, touch, run, hide, decide, scream.
+  * Tension must escalate scene by scene: each scene reveals or worsens the mystery.
+  * End the episode exactly on the cliffhanger moment — cut mid-reveal, never wrap up calmly.
 - Each scene object MUST have ALL of these fields:
   * "scene_id": number
   * "duration": seconds (number)

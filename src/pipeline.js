@@ -106,11 +106,13 @@ async function produceEpisode({ keys, series, episode, settings, job }) {
           throw new Error(`Sahne ${i + 1}: tüm AI video sağlayıcıları başarısız — üretim durduruldu (bakiye/izin kontrol et).`);
         if (e.message === "İptal edildi") throw e;
         if (vmode !== "kenburns") throw new Error(`Sahne ${i + 1}: AI video hatası — ${e.message.slice(0, 120)}`);
-        logStage("AI sahne başarısız, stok'a düşülüyor: " + e.message.slice(0, 100));
+        logStage("AI sahne başarısız: " + e.message.slice(0, 100));
       }
     } else if (!videoPath && localBatch) {
       logStage(`sahne ${i + 1}: yerel üretim boş — stok'a düşülüyor`);
     }
+    if (!videoPath && aiMode)
+      throw new Error(`Sahne ${i + 1}: AI görüntü/video üretilemedi — stok klip kullanılmıyor (üretim durduruldu, yeniden deneyebilirsiniz).`);
     if (!videoPath) {
       const clipInfo = await findClip({
         pixabayKey: keys.pixabay, pexelsKey: keys.pexels,

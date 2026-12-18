@@ -208,7 +208,7 @@ body.mode-series .single-only{display:none}
   font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .epcard b{font-size:13.5px}
 .epcard p{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.55}
-.video-inline{width:100%;border-radius:10px;margin-top:10px}
+.video-inline{width:100%;border-radius:10px;margin-top:10px;object-fit:contain;background:#000}
 #lastVideoBody .video-inline{width:auto;max-width:100%;max-height:430px;display:block;margin:12px auto 0}
 .series-card{cursor:pointer;background:linear-gradient(180deg,var(--card),var(--card-2));border:1px solid var(--line);
   border-radius:14px;padding:18px;transition:transform .15s,border-color .14s,box-shadow .15s}
@@ -237,7 +237,8 @@ body.mode-series .single-only{display:none}
 .srow-epnum{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;
   border-radius:8px;background:linear-gradient(135deg,var(--accent-dark),var(--accent2));color:#fff;
   font-size:12px;font-weight:800;margin-right:9px;vertical-align:2px}
-.srow .video-inline{flex-basis:100%;margin-top:12px}
+.srow .video-inline{flex-basis:100%;display:block;width:auto;max-width:220px;height:340px;max-height:60vh;
+  aspect-ratio:9/16;margin:12px auto 0}
 /* Store listesi gibi çizgisiz düz satırlar */
 /* Hikâyelerim: dikdörtgen kartlar, satırda 3 */
 .sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
