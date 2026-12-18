@@ -583,6 +583,29 @@ async function api(req, res, url) {
     return send(res, 200, { cover: s.cover });
   }
 
+  // Bölüm detayı — modal için: meta + üretilmişse tam hikâye metni
+  if (p === "/api/episode/detail" && req.method === "GET") {
+    const s = readJson(SERIES_FILE, []).find(x => x.id === url.searchParams.get("seriesId"));
+    if (!s) return send(res, 404, { error: "Seri bulunamadı" });
+    const e = s.episodes.find(x => x.number === +url.searchParams.get("number"));
+    if (!e) return send(res, 404, { error: "Bölüm bulunamadı" });
+    let text = null, sceneCount = 0, estSec = null;
+    try {
+      const ep = JSON.parse(fs.readFileSync(path.join(OUT_ROOT, `${s.id}-ep${e.number}`, "episode.json"), "utf8"));
+      text = (ep.scenes || []).map(sc => sc.narration_or_dialogue).filter(Boolean).join("\n\n");
+      sceneCount = (ep.scenes || []).length;
+      estSec = Math.round((ep.scenes || []).reduce((a, sc) => a + (sc.duration || 0), 0));
+    } catch {}
+    return send(res, 200, {
+      number: e.number, title: e.title, synopsis: e.synopsis || e.summary || "",
+      hook: e.hook || "", cliffhanger: e.cliffhanger || "",
+      status: e.status || "", produced: !!e.file, file: e.file || null, image: e.image || null,
+      text, sceneCount, estSec,
+      characters: s.characters || [], world: s.world_card_en || "",
+      genre: s.genre, seriesName: s.name, episodeSeconds: s.episodeSeconds || null,
+    });
+  }
+
   // Bölüm görsellerini AI ile üret — tek bölüm (yeniden), tümü veya eksikler
   if (p === "/api/series/episode-images" && req.method === "POST") {
     const b = await body(req);

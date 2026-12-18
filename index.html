@@ -261,6 +261,23 @@ body.mode-series .single-only{display:none}
 .ep-img-btn{position:absolute;right:3px;bottom:3px;width:22px;height:22px;border-radius:7px;border:1px solid rgba(255,255,255,.25);background:rgba(10,10,14,.72);color:#dfe7f5;font-size:12px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
 .ep-img-btn:hover{background:rgba(76,194,255,.3)}
 .ep-img-btn:disabled{opacity:.5;cursor:wait}
+/* ---- Bölüm detay modalı ---- */
+.ep-modal{max-width:min(620px,100%);width:min(620px,100%);max-height:82vh;padding:0;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.epm-imgwrap{width:100%;height:260px;flex-shrink:0;overflow:hidden;background:#17181c;position:relative}
+.epm-imgwrap img{width:100%;height:100%;object-fit:cover;display:block}
+.ep-x{position:absolute;top:10px;right:10px;z-index:2;width:32px;height:32px;border-radius:10px;border:1px solid rgba(255,255,255,.2);
+  background:rgba(10,10,14,.7);color:#fff;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.ep-x:hover{background:rgba(244,63,94,.5)}
+.epm-body{padding:18px 20px 22px;overflow-y:auto}
+.epm-title{font-size:17px;font-weight:700;margin:10px 0 3px}
+.epm-meta{font-size:12px;color:var(--muted);margin-bottom:6px}
+.epm-sec{margin-top:15px}
+.epm-sec>b{display:block;font-size:11px;letter-spacing:.9px;text-transform:uppercase;color:var(--accent);margin-bottom:5px;font-weight:700}
+.epm-sec p{font-size:13px;color:#c9cfda;line-height:1.65;white-space:pre-wrap}
+.epm-chars{display:flex;flex-direction:column;gap:8px}
+.epm-char{background:#17181c;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px}
+.epm-char span{color:var(--muted);display:block;margin-top:3px;font-size:11.5px;line-height:1.5}
+@media(max-width:700px){.epm-imgwrap{height:200px}.ep-modal{max-height:88vh}}
 .eplist{display:grid;grid-template-columns:1fr 1fr;gap:2px 22px}
 @media (max-width:760px){.eplist{grid-template-columns:1fr}}
 /* ---- Stüdyo promosyon bandı ---- */
@@ -831,6 +848,23 @@ a{color:var(--accent)}
     <div class="amodes" style="flex-direction:row">
       <button class="btn-secondary" id="confirmNo" style="flex:1">Vazgeç</button>
       <button class="btn-secondary btn-danger" id="confirmYes" style="flex:1">Evet, iptal et</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-back" id="epModal">
+  <div class="modal ep-modal">
+    <button class="ep-x" id="epModalX" title="Kapat">✕</button>
+    <div class="epm-imgwrap"><img id="epmImg" alt=""></div>
+    <div class="epm-body">
+      <span class="srow-tag" id="epmStatus">Planlandı</span>
+      <h3 class="epm-title" id="epmTitle">—</h3>
+      <p class="epm-meta" id="epmMeta">—</p>
+      <div class="epm-sec"><b>Özet</b><p id="epmSynopsis"></p></div>
+      <div class="epm-sec" id="epmTextWrap" style="display:none"><b>Hikâye metni</b><p id="epmText"></p></div>
+      <div class="epm-sec" id="epmHookWrap" style="display:none"><b>Kurgu</b><p id="epmHook"></p></div>
+      <div class="epm-sec" id="epmCharsWrap" style="display:none"><b>Karakterler</b><div class="epm-chars" id="epmChars"></div></div>
+      <div class="epm-sec" id="epmWorldWrap" style="display:none"><b>Mekân ve atmosfer</b><p id="epmWorld"></p></div>
     </div>
   </div>
 </div>

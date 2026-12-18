@@ -684,23 +684,64 @@ function renderEpisodesPage(s, page) {
   const items = s.episodes.slice(page * EP_PAGE_SIZE, page * EP_PAGE_SIZE + EP_PAGE_SIZE);
   const cover = coverSrc(s);
   $("sdEpisodes").innerHTML = `<div class="eplist">` + items.map(e => `
-    <div class="srow flat" style="cursor:default;flex-wrap:wrap${e.file ? ";grid-column:1/-1" : ""}">
+    <div class="srow flat" style="cursor:pointer;flex-wrap:wrap${e.file ? ";grid-column:1/-1" : ""}" onclick="openEpModal('${s.id}',${e.number})">
       <div class="srow-thumb">
         <img class="srow-img" src="${e.image ? "/" + e.image : cover}" alt="" onerror="this.onerror=null;this.src='${cover}'">
         <span class="srow-eb">${e.number}</span>
-        <button class="ep-img-btn" title="Görseli AI ile yeniden üret" onclick="regenEpImage('${s.id}',${e.number},this)">↻</button>
+        <button class="ep-img-btn" title="Görseli AI ile yeniden üret" onclick="event.stopPropagation();regenEpImage('${s.id}',${e.number},this)">↻</button>
       </div>
       <div class="srow-info">
         <b>${e.title || "Bölüm " + e.number}</b>
         <span style="white-space:normal">${e.summary || e.synopsis || ""}</span>
       </div>
       ${e.file
-        ? '<span class="srow-tag done">Hazır</span><video class="video-inline" controls preload="metadata" src="/media/' + encodeURIComponent(e.file) + '"></video>'
-        : `<button class="btn-primary" style="padding:8px 18px;font-size:12.5px;flex-shrink:0" onclick="produceEp('${s.id}',${e.number},this)">Stüdyoda üret</button>`}
+        ? '<span class="srow-tag done">Hazır</span><video class="video-inline" controls preload="metadata" onclick="event.stopPropagation()" src="/media/' + encodeURIComponent(e.file) + '"></video>'
+        : `<button class="btn-primary" style="padding:8px 18px;font-size:12.5px;flex-shrink:0" onclick="event.stopPropagation();produceEp('${s.id}',${e.number},this)">Stüdyoda üret</button>`}
     </div>`).join("") + `</div>` +
     (pages > 1 ? `<div style="display:flex;gap:7px;justify-content:center;margin-top:16px">` +
       Array.from({ length: pages }, (_, i) => `<button onclick="epGoPage(${i})" style="min-width:34px;height:34px;border-radius:9px;border:1px solid ${i === page ? "var(--accent)" : "var(--line)"};background:${i === page ? "rgba(76,194,255,.15)" : "var(--input)"};color:${i === page ? "var(--accent)" : "var(--muted)"};font-size:13px;font-weight:650;cursor:pointer">${i + 1}</button>`).join("") + `</div>` : "");
 }
+
+// ---------- Bölüm detay modalı ----------
+// Karta tıkla → küçük modal; X / dışarı / ESC ile kapanır. Üretim başlatmaz.
+let epModalKey = null;
+window.openEpModal = async (seriesId, number) => {
+  const s = allSeries.find(x => x.id === seriesId);
+  const e = s?.episodes.find(x => x.number === number);
+  if (!e) return;
+  epModalKey = seriesId + ":" + number;
+  const cover = coverSrc(s);
+  $("epmImg").src = e.image ? "/" + e.image : cover;
+  $("epmImg").onerror = function () { this.onerror = null; this.src = cover; };
+  $("epmStatus").textContent = e.file ? "Hazır" : (e.status || "Planlandı");
+  $("epmStatus").className = "srow-tag" + (e.file ? " done" : "");
+  $("epmTitle").textContent = `Bölüm ${e.number}${e.title ? " — " + e.title : ""}`;
+  $("epmMeta").textContent = `${s.name} · ${s.genre} · ~${s.episodeSeconds || 90} sn`;
+  $("epmSynopsis").textContent = e.synopsis || e.summary || "—";
+  $("epmTextWrap").style.display = "none"; $("epmText").textContent = "";
+  $("epmHookWrap").style.display = "none"; $("epmHook").textContent = "";
+  $("epmCharsWrap").style.display = (s.characters || []).length ? "" : "none";
+  $("epmChars").innerHTML = (s.characters || []).map(c =>
+    `<div class="epm-char"><b>${c.name}</b> — ${c.role || ""}<span>${c.appearance_en || ""}</span></div>`).join("");
+  $("epmWorldWrap").style.display = s.world_card_en ? "" : "none";
+  $("epmWorld").textContent = s.world_card_en || "";
+  $("epModal").classList.add("open");
+  // üretilmişse tam hikâye metnini detaydan çek; değilse kanca/cliffhanger göster
+  try {
+    const d = await api(`/api/episode/detail?seriesId=${seriesId}&number=${number}`);
+    if (!$("epModal").classList.contains("open") || epModalKey !== seriesId + ":" + number) return;
+    if (d.estSec) $("epmMeta").textContent = `${d.seriesName} · ${d.genre} · ~${d.estSec} sn · ${d.sceneCount} sahne`;
+    if (d.text) { $("epmText").textContent = d.text; $("epmTextWrap").style.display = ""; }
+    else if (d.hook || d.cliffhanger) {
+      $("epmHook").textContent = (d.hook ? "Kanca: " + d.hook : "") + (d.hook && d.cliffhanger ? "\n" : "") + (d.cliffhanger ? "Bölüm sonu: " + d.cliffhanger : "");
+      $("epmHookWrap").style.display = "";
+    }
+  } catch {}
+};
+function closeEpModal() { $("epModal")?.classList.remove("open"); epModalKey = null; }
+$("epModalX")?.addEventListener("click", closeEpModal);
+$("epModal")?.addEventListener("click", e => { if (e.target.id === "epModal") closeEpModal(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeEpModal(); });
 
 // Bölüm görseli üretimi — tek bölüm (yeniden) veya tüm/eksik bölümler.
 // AI görseli: Gemini image → FLUX yedeği; stok foto kullanılmaz.
