@@ -323,7 +323,9 @@ async function _saveEpisodeImages(s, k, opts = {}) {
     }
     if (ok) {
       for (const f of fs.readdirSync(covDir)) {
-        if (f.startsWith(base) && f !== saved) try { fs.unlinkSync(path.join(covDir, f)); } catch {}
+        // bölüm 1'i temizlerken bölüm 10'un dosyasını silme — numaradan sonra sınırlayıcı şart
+        if (f.startsWith(base) && (f[base.length] === "-" || f[base.length] === ".") && f !== saved)
+          try { fs.unlinkSync(path.join(covDir, f)); } catch {}
       }
       e.image = "assets/covers/" + saved;
       done++;
@@ -834,10 +836,12 @@ if (require.main === module) {
       for (const s of list) {
         const coverPath = s.cover?.startsWith("assets/") ? path.join(ROOT, s.cover)
           : s.cover ? path.join(OUT_ROOT, s.cover) : null;
-        if (coverPath && fs.existsSync(coverPath)) continue;
-        if (s.cover) s.cover = undefined;
-        try { if (await saveSeriesCover(s, k)) changed = true; } catch {}
-        try { if (await saveEpisodeImages(s, k)) changed = true; } catch {}
+        if (!(coverPath && fs.existsSync(coverPath))) {
+          if (s.cover) s.cover = undefined;
+          try { if (await saveSeriesCover(s, k)) changed = true; } catch {}
+        }
+        // eksik bölüm görselleri kapak olsa da doldurulur
+        try { const r = await saveEpisodeImages(s, k); if (r?.done) changed = true; } catch {}
       }
       if (changed) {
         // backfill sırasında silinen/eski kopya kalmasın — güncel dosyayla birleştir
