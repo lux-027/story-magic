@@ -1,6 +1,6 @@
 // Gemini JSON üretim yardımcıları + sinematik sahne promptları
 const fs = require("fs");
-const MODELS = ["gemini-3-flash-preview", "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash"];
+const MODELS = ["gemini-3-flash-preview", "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.5-flash-lite"];
 
 async function callJson(key, prompt, model) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
@@ -192,6 +192,9 @@ Rules:
   * Include real character dialogue in quotes inside narration_or_dialogue
     (e.g. Cemil fısıldadı: "Bu frekans... bu frekans dün gece yayında değildi.").
   * Characters must DO things each scene: enter, notice, touch, run, hide, decide, scream.
+  * Anchor every event to a NAMED character seeing, hearing or doing it. Banned:
+    unnamed observers ("dışarı bakanlar gördü"), passive constructions ("duyuldu", "görüldü")
+    that hide the character, and untranslated English technical words inside ${lang} narration.
   * Tension must escalate scene by scene: each scene reveals or worsens the mystery.
   * End the episode exactly on the cliffhanger moment — cut mid-reveal, never wrap up calmly.
 - Each scene object MUST have ALL of these fields:
@@ -204,9 +207,14 @@ Rules:
   * "visual_prompt": rich ENGLISH image prompt = fixed character/world card + the physical action/expression +
     camera angle/movement + cinematic light/lens detail. Never change character appearance.
     CRITICAL: the named character MUST be visibly in frame performing the action — never an empty location.
+- SHOT VARIETY (mandatory): give each scene a different framing — rotate between wide/establishing,
+  medium dialogue, close-up, over-the-shoulder, tracking and extreme close-up. Never repeat the
+  same framing in two consecutive scenes. State the shot type inside visual_prompt and mirror it in motion_prompt.
   * "motion_prompt": ENGLISH video-generation prompt describing ONLY what MOVES in the shot:
     who is in frame, where they start, what they do, how they move, facial expression change,
     how the camera follows them, how the shot ends.
+    Hard limits: ONE physical action chain and ONE camera movement, max 450 characters;
+    never describe cuts, transitions or a second event in a separate location.
     (e.g. "A frightened technician in a dark uniform rips off his headphones, hurls them onto the desk,
     spins around in panic and rushes toward the exit; handheld camera chases his movement.")
   * "stock_query": 2-3 simple ENGLISH words naming a concrete filmable subject for stock footage fallback

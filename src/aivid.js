@@ -43,9 +43,9 @@ async function ensureCharacterArt(keys, series) {
     if (fs.existsSync(file)) { c.image = file; continue; }
     try {
       fs.mkdirSync(dir, { recursive: true });
-      const p = `Cinematic character portrait, waist-up, single person. ${c.appearance_en}.
-Style: ${series.visual_style_en || "dark cinematic"}; mood: ${series.atmosphere || "tense"}.
-Dramatic film lighting, sharp focus on face, background soft dark. No text.`;
+      const p = `Cinematic character portrait, waist-up, single person. ${clip(c.appearance_en, 220)}.
+Style: ${clip(series.visual_style_en || "dark cinematic", 80)}.
+Dramatic film lighting, sharp focus on face. No text.`;
       await fluxImage(p, file, Math.abs(hash(c.name)) % 99999);
       c.image = file;
       logStage("karakter görseli: " + c.name);
@@ -57,16 +57,20 @@ function hash(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charC
 
 // Sahne anahtar karesi — karakter görünümleri + sahne yönetimi prompt'a gömülü.
 // emphasize: QC başarısız olunca kareyi karaktere yaklaştırmak için güçlendirme
+// Pollinations rechaza prompts largos (~>500 chars, HTTP 404) — se prioriza
+// acción > personajes > atmósfera y se recorta cada campo a su presupuesto.
+const clip = (t, n) => { t = String(t || "").replace(/\s+/g, " ").trim(); return t.length <= n ? t : t.slice(0, n).replace(/\s+\S*$/, ""); };
+
 async function sceneKeyframe(keys, series, scene, file, seed, emphasize = false) {
-  const chars = (series.characters || []).map(c => `${c.name}: ${c.appearance_en}`).join("; ");
-  const prompt = `Cinematic film still, vertical 9:16, movie quality.
-${emphasize ? "MOST IMPORTANT: a real person is clearly visible in frame, mid-action — NOT an empty location.\n" : ""}Story world: ${series.world_card_en || ""}
-Scene: ${scene.visual_prompt || scene.character_actions_and_expressions || ""}
-Action in progress: ${scene.character_actions_and_expressions || ""}
-Characters (exact appearances): ${chars}
-Visual style: ${series.visual_style_en || "cinematic, moody"}
-The main character must be in frame performing the action — body language and facial expression visible.
-Dramatic lighting, detailed environment, film composition. No text, no watermark.`;
+  const chars = clip((series.characters || []).map(c => `${c.name}: ${clip(c.appearance_en, 55)}`).join("; "), 140);
+  const prompt = [
+    "Cinematic film still, vertical 9:16.",
+    emphasize ? "A real person clearly visible mid-action." : "",
+    clip(scene.visual_prompt || scene.character_actions_and_expressions || "", 95),
+    clip("Action: " + (scene.character_actions_and_expressions || ""), 120),
+    clip("Characters: " + chars, 145),
+    "Main character in frame, dramatic lighting, no text.",
+  ].filter(Boolean).join(" ");
   return fluxImage(prompt, file, seed);
 }
 
@@ -334,8 +338,11 @@ async function ltxVideo(img, prompt, seconds, out, cancelled) {
   await ltxEnsureRunning(cancelled);
   const inputDir = path.join(COMFY_DIR, "input");
   fs.mkdirSync(inputDir, { recursive: true });
-  const imgName = "ltx_in_" + Date.now().toString(36) + path.extname(img).toLowerCase();
-  fs.copyFileSync(img, path.join(inputDir, imgName));
+  const imgName = "ltx_in_" + Date.now().toString(36) + ".png";
+  // FLUX karesinin alt ~8%'ini kırp — pollinations.ai köşe damgasını temizler
+  try {
+    await fx.run(["-y", "-i", img, "-vf", "crop=iw:trunc(ih*0.92/2)*2:0:0", "-frames:v", "1", path.join(inputDir, imgName)]);
+  } catch { fs.copyFileSync(img, path.join(inputDir, imgName)); }
   const prefix = "ltx_scene_" + Date.now().toString(36);
   const outDir = path.join(COMFY_DIR, "output");
   const before = new Set(fs.existsSync(outDir) ? fs.readdirSync(outDir).filter(f => f.startsWith(prefix)) : []);
