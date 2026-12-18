@@ -220,6 +220,7 @@ window.showPage = id => {
   if (id === "seriesPage") {
     if ($("seriesDetail")) $("seriesDetail").style.display = "none";
     if ($("seriesGrid")) $("seriesGrid").style.display = "";
+    if ($("seriesCreate")) $("seriesCreate").style.display = "";
   }
   window.scrollTo(0, 0);
 };
@@ -581,6 +582,7 @@ window.openSeries = id => {
   openSeriesId = id;
   showPage("seriesPage");
   $("seriesGrid").style.display = "none";
+  if ($("seriesCreate")) $("seriesCreate").style.display = "none";
   $("seriesDetail").style.display = "block";
   renderDetail();
   window.scrollTo(0, 0);
@@ -664,6 +666,7 @@ window.deleteSeries = async () => {
     openSeriesId = null;
     $("seriesDetail").style.display = "none";
     $("seriesGrid").style.display = "";
+    if ($("seriesCreate")) $("seriesCreate").style.display = "";
     await refreshSeries();
   } catch (e) { toast(e.message, "err"); }
 };
@@ -745,8 +748,10 @@ $("planBtn")?.addEventListener("click", createPlan);
 $("backToSeries")?.addEventListener("click", () => {
   $("seriesDetail").style.display = "none";
   $("seriesGrid").style.display = "";
+  if ($("seriesCreate")) $("seriesCreate").style.display = "";
   refreshSeries();
 });
+$("gotoSeriesBtn")?.addEventListener("click", () => showPage("seriesPage"));
 
 async function refreshSeries() {
   try { allSeries = await api("/api/series/list"); } catch { allSeries = []; }

@@ -551,7 +551,7 @@ a{color:var(--accent)}
       <div class="field"><div class="cardlabel">Konuşma hızı</div>
         <select class="fselect" id="setRate"><option value="+0%" selected>Normal</option><option value="+8%">Biraz hızlı</option><option value="+15%">Hızlı</option></select></div>
       <div class="field"><div class="cardlabel">Video üretimi <span class="help" title="AI video: sahneler gerçek AI video modeliyle canlandırılır (Kling/Runway/Veo anahtarı gerekir — anahtar yoksa üretim açık hata verir). Fotoğraf+hareket: ücretsiz, AI kareye kamera hareketi ekler. Stok: hazır video klipleri.">?</span></div>
-        <select class="fselect" id="vidModeSel"><option value="auto" selected>AI video — gerçek animasyon</option><option value="kenburns">Fotoğraf + hareket (ücretsiz)</option><option value="stock">Stok video klipleri</option></select></div>
+        <select class="fselect" id="vidModeSel"><option value="auto" selected>AI video — gerçek animasyon</option><option value="wangp">AI video — sadece yerel (Wan2GP)</option><option value="kenburns">Fotoğraf + hareket (ücretsiz)</option><option value="stock">Stok video klipleri</option></select></div>
       <div class="field"><div class="cardlabel">Altyazı rengi</div>
         <select class="fselect" id="setCapColor"><option selected>Sarı</option><option>Beyaz</option><option>Yeşil</option><option>Turuncu</option></select></div>
       <div class="field"><div class="cardlabel">Altyazı tipi</div>
@@ -601,11 +601,30 @@ a{color:var(--accent)}
       <p class="sub" style="margin-top:10px;font-size:12px">Süresine göre 3-8 dakika sürer; bitince Geçmiş'te görünür.</p>
     </div>
 
-    <!-- BÖLÜMLÜ -->
+    <!-- BÖLÜMLÜ — üretim Hikâyelerim sayfasına taşındı -->
     <div class="panel">
       <div class="panel-head">
         <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v15.5H6.5A2.5 2.5 0 004 21z"/><path d="M4 18.5A2.5 2.5 0 016.5 16H20"/></svg></div>
-        <div><h2>Bölümlü hikâye</h2><p>Devam eden seri — karakterler tüm bölümlerde sabit kalır.</p></div>
+        <div><h2>Bölümlü hikâye</h2><p>Devam eden seri — karakterler tüm bölümlerde sabit kalır. Hikâyeler <b>Hikâyelerim</b> sayfasında oluşturulur ve yönetilir.</p></div>
+      </div>
+      <div class="actions">
+        <button class="btn-primary" id="gotoSeriesBtn"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l1.7 4.9 4.9 1.7-4.9 1.7L12 16.7l-1.7-4.9-4.9-1.7 4.9-1.7z"/><path d="M18.6 14.6l.8 2.3 2.3.8-2.3.8-.8 2.3-.8-2.3-2.3-.8 2.3-.8z"/></svg> Hikâyelerim'de üret</button>
+      </div>
+    </div>
+  </div>
+
+</section>
+
+<!-- ============ HİKÂYELERİM ============ -->
+<section class="page app-page" id="seriesPage">
+  <h1>Hikâyelerim</h1>
+  <p class="sub">Oluşturduğun seriler — yönetmek için kartına tıkla. Yeni hikâyeyi aşağıdaki panelden kurarsın.</p>
+
+  <div id="seriesCreate">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="badge"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l1.7 4.9 4.9 1.7-4.9 1.7L12 16.7l-1.7-4.9-4.9-1.7 4.9-1.7z"/><path d="M18.6 14.6l.8 2.3 2.3.8-2.3.8-.8 2.3-.8-2.3-2.3-.8 2.3-.8z"/></svg></div>
+        <div><h2>Yeni bölümlü hikâye</h2><p>Devam eden seri — karakterler tüm bölümlerde sabit kalır.</p></div>
       </div>
       <div class="cardlabel">Hikâye türü</div>
       <div class="strip" id="genreStrip"></div>
@@ -621,16 +640,11 @@ a{color:var(--accent)}
         <button class="btn-primary" id="planBtn"><svg class="icv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l1.7 4.9 4.9 1.7-4.9 1.7L12 16.7l-1.7-4.9-4.9-1.7 4.9-1.7z"/><path d="M18.6 14.6l.8 2.3 2.3.8-2.3.8-.8 2.3-.8-2.3-2.3-.8 2.3-.8z"/></svg> Hikâyeyi oluştur</button>
       </div>
     </div>
+
+    <h2 style="font-size:17px;margin:18px 0 10px">Serilerin</h2>
   </div>
 
-</section>
-
-<!-- ============ HİKÂYELERİM ============ -->
-<section class="page app-page" id="seriesPage">
-  <h1>Hikâyelerim</h1>
-  <p class="sub">Oluşturduğun seriler — yönetmek için kartına tıkla. Yeni hikâye İçerik ve ses sayfasından kurulur.</p>
-
-  <div id="seriesGrid" class="sgrid"><p class="sub">Henüz hikâye yok — İçerik ve ses sayfasından ilk serini oluştur.</p></div>
+  <div id="seriesGrid" class="sgrid"><p class="sub">Henüz hikâye yok — yukarıdaki panelden ilk serini oluştur.</p></div>
 
   <!-- HİKÂYE DETAY -->
   <div id="seriesDetail" style="display:none">

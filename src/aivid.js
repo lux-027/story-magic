@@ -3,6 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { execFile } = require("child_process");
 const fx = require("./videofx");
 const gem = require("./gemini");
 const { logStage, logErr } = require("./logger");
@@ -206,21 +207,85 @@ async function veoVideo(k, img, prompt, seconds, out, cancelled) {
   throw new Error("veo zaman aşımı");
 }
 
+// ---- 6) Wan2GP — yerel, ücretsiz image2video (Fun InP 1.3B) ----
+// Kurulum: WANGP_DIR (varsayılan Desktop\Wan2GP) altında venv + wgp.py
+const WANGP_DIR = process.env.WANGP_DIR || path.join(require("os").homedir(), "Desktop", "Wan2GP");
+const WANGP_PY = path.join(WANGP_DIR, "venv", "Scripts", "python.exe");
+const WANGP_MODEL = process.env.WANGP_MODEL || "fun_inp_1.3B";
+
+function wangpInstalled() {
+  return fs.existsSync(WANGP_PY) && fs.existsSync(path.join(WANGP_DIR, "wgp.py"));
+}
+
+// Tüm sahneleri tek WanGP sürecinde üretir — model yalnızca bir kez yüklenir.
+// tasks: [{img, prompt, seconds, out}] → her elemana {file} atanır, hatalılar task.error ile döner.
+async function wangpBatch(tasks, workdir, cancelled, onLog) {
+  const before = new Set(fs.readdirSync(workdir).filter(f => f.endsWith(".mp4")));
+  const settings = tasks.map(t => ({
+    model_type: WANGP_MODEL,
+    mode: "generate",
+    prompt: t.prompt,
+    negative_prompt: "blurry, distorted, ugly, low quality, watermark, text, extra limbs",
+    image_start: t.img.replace(/\\/g, "/"),
+    resolution: "480x832",
+    video_length: Math.min(81, Math.max(33, Math.round(t.seconds * 16 / 4) * 4 + 1)),
+    num_inference_steps: 20,
+    guidance_scale: 5.0,
+    seed: -1,
+    image_mode: 0,
+    repeat_generation: 1,
+    batch_size: 1,
+    multi_prompts_gen_type: "0",
+  }));
+  const qfile = path.join(workdir, "wangp_queue.json");
+  fs.writeFileSync(qfile, JSON.stringify(settings, null, 2));
+
+  await new Promise((resolve, reject) => {
+    const child = execFile(WANGP_PY, [path.join(WANGP_DIR, "wgp.py"), "--process", qfile, "--output-dir", workdir],
+      { cwd: WANGP_DIR, maxBuffer: 64 * 1024 * 1024, timeout: 0 }, (err, stdout) => {
+        if (err && !/completed/i.test(stdout || "")) reject(new Error("wan2gp: " + (stdout || "").slice(-300) + " " + err.message));
+        else resolve();
+      });
+    const tick = setInterval(() => {
+      if (cancelled && cancelled()) { clearInterval(tick); child.kill("SIGTERM"); reject(new Error("İptal edildi")); }
+      if (onLog) onLog(tasks.length, fs.readdirSync(workdir).filter(f => f.endsWith(".mp4") && !before.has(f)).length);
+    }, 15000);
+    child.on("exit", () => clearInterval(tick));
+    child.on("error", e => { clearInterval(tick); reject(e); });
+  });
+
+  // Üretilen mp4'leri sıraya göre task'lara eşle (mtime sırası = task sırası)
+  const produced = fs.readdirSync(workdir).filter(f => f.endsWith(".mp4") && !before.has(f))
+    .map(f => ({ f, t: fs.statSync(path.join(workdir, f)).mtimeMs })).sort((a, b) => a.t - b.t);
+  tasks.forEach((t, i) => {
+    if (produced[i]) {
+      fs.renameSync(path.join(workdir, produced[i].f), t.out);
+      t.file = t.out;
+    } else t.error = "wan2gp çıktı üretmedi";
+  });
+  return tasks;
+}
+
+// Toplu üretim öncesi sahne hazırlığı: QC'li kare + hareket promptu
+async function prepKeyframe(keys, series, scene, index, dir, cancelled) {
+  const keyImg = path.join(dir, `key${index + 1}.jpg`);
+  if (!fs.existsSync(keyImg))
+    await checkedKeyframe(keys, series, scene, keyImg, Math.abs(hash(series.id + ":" + index)) % 99999 + (scene.retry || 0), cancelled);
+  const motionPrompt = (scene.motion_prompt ||
+    `${scene.character_actions_and_expressions || ""}, ${scene.visual_prompt || ""}, cinematic camera movement`).slice(0, 480);
+  return { keyImg, motionPrompt };
+}
+
 // ---- Orkestrasyon: kare üret (QC'li) → seçili sağlayıcıyla canlandır ----
 // mode: "auto" | "kling" | "runway" | "veo" | "kenburns" (bilinçli ücretsiz mod)
 // Ken Burns'e sessiz düşüş YOK — gerçek AI sağlayıcı yoksa sahne hata verir.
 async function sceneVideo({ keys, series, scene, index, dir, seconds, mode, cancelled }) {
   if (cancelled && cancelled()) throw new Error("İptal edildi");
-  const keyImg = path.join(dir, `key${index + 1}.jpg`);
-  if (!fs.existsSync(keyImg))
-    await checkedKeyframe(keys, series, scene, keyImg, Math.abs(hash(series.id + ":" + index)) % 99999 + (scene.retry || 0), cancelled);
-
-  // motion_prompt varsa onu kullan — yoksa eylem+ortam birleşimi
-  const motionPrompt = (scene.motion_prompt ||
-    `${scene.character_actions_and_expressions || ""}, ${scene.visual_prompt || ""}, cinematic camera movement`).slice(0, 480);
+  const { keyImg, motionPrompt } = await prepKeyframe(keys, series, scene, index, dir, cancelled);
   const out = path.join(dir, `ai${index + 1}.mp4`);
 
   const avail = [];
+  if (wangpInstalled()) avail.push("wangp"); // yerel + ücretsiz — ilk tercih
   if (keys.kling_access && keys.kling_secret) avail.push("kling");
   if (keys.runway) avail.push("runway");
   if (keys.gemini) avail.push("veo"); // billing açıksa çalışır, yoksa submit'te elenir
@@ -239,6 +304,15 @@ async function sceneVideo({ keys, series, scene, index, dir, seconds, mode, canc
         await kenBurns(keyImg, out, seconds, index);
         return { file: out, provider: "kenburns", cost: 0 };
       }
+      if (prov === "wangp") {
+        const raw = out + ".raw.mp4";
+        const [t] = await wangpBatch([{ img: keyImg, prompt: motionPrompt, seconds, out: raw }], dir, cancelled);
+        if (!t.file) throw new Error(t.error || "wan2gp başarısız");
+        await fx.normalizeClip(t.file, out, seconds);
+        fs.unlink(t.file, () => {});
+        logStage(`sahne ${index + 1}: wan2gp (yerel) video`);
+        return { file: out, provider: "wangp", cost: 0 };
+      }
       const raw = out + ".raw.mp4";
       const r = prov === "kling" ? await klingVideo(keys, keyImg, motionPrompt, seconds, raw, cancelled)
         : prov === "runway" ? await runwayVideo(keys, keyImg, motionPrompt, seconds, raw, cancelled)
@@ -255,4 +329,4 @@ async function sceneVideo({ keys, series, scene, index, dir, seconds, mode, canc
   throw new Error("AI_VIDEO_ALL_FAILED");
 }
 
-module.exports = { ensureCharacterArt, sceneVideo, fluxImage };
+module.exports = { ensureCharacterArt, sceneVideo, fluxImage, checkedKeyframe, wangpInstalled, wangpBatch, sceneKeyframe, prepKeyframe };
