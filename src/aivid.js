@@ -213,7 +213,10 @@ const WANGP_DIR = process.env.WANGP_DIR || path.join(require("os").homedir(), "D
 const WANGP_PY = path.join(WANGP_DIR, "venv", "Scripts", "python.exe");
 const WANGP_MODEL = process.env.WANGP_MODEL || "fun_inp_1.3B";
 
+// Wan2GP bu makinede (GTX 1660S / Turing) siyah video üretiyor — yalnızca
+// WANGP_ENABLE=1 env ile açılır. Yoksa "auto" modu sağlayıcı sanıp saatlerce takılır.
 function wangpInstalled() {
+  if (process.env.WANGP_ENABLE !== "1") return false;
   return fs.existsSync(WANGP_PY) && fs.existsSync(path.join(WANGP_DIR, "wgp.py"));
 }
 
@@ -283,6 +286,9 @@ async function sceneVideo({ keys, series, scene, index, dir, seconds, mode, canc
   if (cancelled && cancelled()) throw new Error("İptal edildi");
   const { keyImg, motionPrompt } = await prepKeyframe(keys, series, scene, index, dir, cancelled);
   const out = path.join(dir, `ai${index + 1}.mp4`);
+
+  if (mode === "wangp" && !wangpInstalled())
+    throw new Error("Yerel Wan2GP kapalı — bu donanımda (GTX 1660S) siyah video ürettiği için WANGP_ENABLE=1 ile açılana kadar devre dışı.");
 
   const avail = [];
   if (wangpInstalled()) avail.push("wangp"); // yerel + ücretsiz — ilk tercih
